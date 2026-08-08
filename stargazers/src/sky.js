@@ -123,15 +123,24 @@ const STAR_FRAG = /* glsl */`
   }
 `;
 
-/** Küre üstünde, ufkun biraz altını da kapsayacak şekilde rastgele yön. */
-function randomDir(minY = -0.12) {
-  let v;
-  do {
-    v = new THREE.Vector3(rand(-1, 1), rand(-1, 1), rand(-1, 1));
-  } while (v.lengthSq() > 1 || v.lengthSq() < 0.02);
-  v.normalize();
-  if (v.y < minY) v.y = minY + Math.abs(v.y) * 0.25;
-  return v;
+/**
+ * Küre üstünde düzgün dağılmış rastgele yön, `minY`'nin altı elenir.
+ *
+ * Eleme (rejection) şart: eskiden ufuk altına düşenlerin y'si KIRPILIYORDU,
+ * bu da hepsini aynı düzleme bastırıp normalize edince yoğun bir halka
+ * oluşturuyordu — serbest uçuşta yıldızların bazı noktalarda birikmesinin
+ * sebebi buydu. Kırpmak dağılımı bozar, elemek bozmaz.
+ */
+function randomDir(minY = -0.35) {
+  const v = new THREE.Vector3();
+  for (let i = 0; i < 64; i++) {
+    v.set(rand(-1, 1), rand(-1, 1), rand(-1, 1));
+    const d2 = v.lengthSq();
+    if (d2 > 1 || d2 < 0.02) continue;
+    v.normalize();
+    if (v.y >= minY) return v;
+  }
+  return v.set(0, 1, 0);
 }
 
 function createStars() {
@@ -155,13 +164,17 @@ function createStars() {
     if (i < count) {
       dir = randomDir();
     } else {
-      // samanyolu kuşağı: eğik düzleme yakın dar bir şeride topla
-      const a = rand(0, Math.PI * 2);
-      const off = (Math.random() + Math.random() + Math.random() - 1.5) * 0.20;
-      dir = new THREE.Vector3(Math.cos(a), off, Math.sin(a)).normalize();
-      dir.applyAxisAngle(new THREE.Vector3(0, 0, 1), bandTilt);
-      if (dir.y < -0.1) dir.y = -0.1;
-      dir.normalize();
+      // Samanyolu kuşağı: eğik bir büyük çember çevresinde dar şerit.
+      // Ufuk altına düşenler yeniden örneklenir — kırpılırsa kuşağın iki
+      // ucu tek bir yayda toplanıp göze batan kümeler oluşturuyor.
+      const axis = new THREE.Vector3(0, 0, 1);
+      dir = new THREE.Vector3();
+      for (let k = 0; k < 64; k++) {
+        const a = rand(0, Math.PI * 2);
+        const off = (Math.random() + Math.random() + Math.random() - 1.5) * 0.20;
+        dir.set(Math.cos(a), off, Math.sin(a)).normalize().applyAxisAngle(axis, bandTilt);
+        if (dir.y >= -0.35) break;
+      }
     }
 
     pos[i * 3 + 0] = dir.x * radius;

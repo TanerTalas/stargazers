@@ -7,7 +7,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
-import { CONFIG } from './config.js';
+import { CONFIG, beat } from './config.js';
 import { createSky } from './sky.js';
 import { createMeteors } from './meteors.js';
 import { createTerrain } from './terrain.js';
@@ -87,13 +87,16 @@ place(girl, W.girlX, 0.13);
 
 const director = createDirector(baseY);
 
+// Meteorlar bu andan itibaren yağar (config.meteors.startAt)
+const meteorStart = beat(CONFIG.meteors.startAt) ?? 0;
+
 // ─── Post-processing ────────────────────────────────────────────────────────
 const VIGNETTE_GRAIN = {
   uniforms: {
     tDiffuse: { value: null },
     uAmount:  { value: CONFIG.post.vignette },
     uGrain:   { value: CONFIG.post.grain },
-    uTime:    { value: 0 },
+    uSeed:    { value: 0 },
   },
   vertexShader: `
     varying vec2 vUv;
@@ -103,8 +106,18 @@ const VIGNETTE_GRAIN = {
     precision highp float;
     varying vec2 vUv;
     uniform sampler2D tDiffuse;
-    uniform float uAmount, uGrain, uTime;
-    float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+    uniform float uAmount, uGrain, uSeed;
+
+    // sin() tabanlı hash KULLANMA. Büyük argümanlarda (piksel koordinatı +
+    // zaman ofseti) float hassasiyeti bozuluyor ve gürültü yerine yapılı
+    // desen çıkıyordu; ofset periyodik olduğu için de aynı bozukluk aynı
+    // yerde tekrar tekrar beliriyordu. Bu sürüm bit karıştırmaya dayanıyor.
+    float hash(vec2 p){
+      vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+      p3 += dot(p3, p3.yzx + 33.33);
+      return fract((p3.x + p3.y) * p3.z);
+    }
+
     void main(){
       vec4 c = texture2D(tDiffuse, vUv);
       // köşeleri karart
@@ -112,9 +125,9 @@ const VIGNETTE_GRAIN = {
       float v = 1.0 - dot(d, d) * uAmount * 2.4;
       c.rgb *= clamp(v, 0.0, 1.0);
       // Gren aynı zamanda dither görevi görür: gökyüzü gradyanındaki
-      // 8-bit bantlanmayı kırar. vUv yerine piksel koordinatı kullanılmalı,
-      // yoksa ekrana çapraz moiré deseni biniyor.
-      float n = hash(gl_FragCoord.xy + fract(uTime) * 311.0);
+      // 8-bit bantlanmayı kırar. Tohum her kare yenileniyor — periyodik
+      // bir zaman ifadesi kullanırsan desen o periyotla geri geliyor.
+      float n = hash(gl_FragCoord.xy + uSeed);
       c.rgb += (n - 0.5) * uGrain;
       gl_FragColor = c;
     }
@@ -212,9 +225,10 @@ function frame() {
   else director.updateCamera(sceneTime, real, camera);
 
   sky.update(real, camera);
-  meteors.update(dt, camera);
+  // Meteorlar çocuklar başını kaldırmaya başlayınca yağmaya başlar.
+  meteors.update(dt, camera, sceneTime >= meteorStart);
   terrain.update(real);
-  grainPass.uniforms.uTime.value = real;
+  grainPass.uniforms.uSeed.value = Math.random() * 1000;
 
   ui.scrub.value = String(Math.min(1000, (sceneTime / director.duration) * 1000));
 

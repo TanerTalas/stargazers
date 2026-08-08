@@ -158,7 +158,7 @@ export function createMeteors(scene) {
   const baseDir = new THREE.Vector3(...C.direction).normalize();
   const R = CONFIG.stars.radius * 0.72;
 
-  let next = rand(0.6, 1.6);
+  let next = rand(...C.firstDelay);
   const recent = [];   // son hedef yönleri — üst üste binmeyi engellemek için
 
   /** Kameranın izlediği gökyüzü parçasında bir hedef nokta seçer. */
@@ -199,9 +199,14 @@ export function createMeteors(scene) {
 
   return {
     group,
-    update(dt, camera) {
-      next -= dt;
-      if (next <= 0) {
+    /**
+     * @param {boolean} enabled  false ise yeni meteor doğmaz; hâlihazırda
+     *   düşmekte olanlar yolunu tamamlar (ani kesilme olmaz).
+     */
+    update(dt, camera, enabled = true) {
+      if (!enabled) next = rand(...C.firstDelay);
+      if (enabled) next -= dt;
+      if (enabled && next <= 0) {
         if (Math.random() < C.burstChance) {
           const n = randInt(...C.burstCount);
           for (let i = 0; i < n; i++) setTimeout(launch, i * rand(280, 700));

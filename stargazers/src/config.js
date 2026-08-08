@@ -61,6 +61,10 @@ export const CONFIG = {
   // ─── Meteorlar ────────────────────────────────────────────────────────────
   meteors: {
     poolSize:     10,     // aynı anda var olabilecek en fazla meteor
+    // Meteor yağmurunun başladığı an (beats içindeki bir isim). Bundan
+    // önce gökyüzü sakin; çocuklar başını kaldırınca yağmaya başlıyor.
+    startAt:      'lookUpBegin',
+    firstDelay:   [0.4, 1.2],   // başladıktan sonra ilk meteora kadar (sn)
     interval:     [1.3, 3.0],   // iki meteor arası bekleme aralığı (sn)
     burstChance:  0.10,   // arada bir gelen ikili/üçlü geçiş ihtimali
     burstCount:   [2, 3],
