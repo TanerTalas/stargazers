@@ -114,6 +114,12 @@ export function createDirector(baseY = 0) {
 
   const duration = B.driftEnd;
 
+  // Dar ekranlarda kamerayı geri çeken pay (bkz. main.js/fitFraming).
+  // Bakış yönü boyunca DEĞİL, düz +Z boyunca uygulanır: sonda bakış yukarı
+  // döndüğü için "geri" yönü aşağı-geriye bakıyor ve kamerayı yamacın
+  // içine sokuyordu. Düz geri çekmede kamera yüksekliği korunuyor.
+  let pull = 0;
+
   // ── imleç takibi ────────────────────────────────────────────────────────
   // Zaman çizelgesindeki pozun ÜSTÜNE binen ek ofset. Kapalıyken hedef 0
   // olduğu için kafa kendiliğinden nötr poza geri süzülür.
@@ -127,6 +133,9 @@ export function createDirector(baseY = 0) {
     /** @param {number} nx  -1..1 (sağ +)  @param {number} ny  -1..1 (yukarı +) */
     setPointer(nx, ny) { pointer.x = nx; pointer.y = ny; },
     setPointerActive(on) { pointer.active = on; },
+
+    /** Kameranın geri çekilme payı (birim). Dar ekranlarda > 0. */
+    setPull(v) { pull = v; },
 
     /** Karakterlerin duruşu. Serbest kamerada da çalışmaya devam eder. */
     updateCharacters(t, real, boy, girl, dt = 1 / 60) {
@@ -178,6 +187,11 @@ export function createDirector(baseY = 0) {
       const after = Math.max(0, t - duration);
       _pos.y += Math.sin(after * 0.07) * 0.035;
       _look.y += Math.sin(after * 0.05) * 0.12;
+
+      // Dar ekran payı. Sabit bir kaydırma olduğu için zaman çizelgesindeki
+      // yaklaşma hareketi olduğu gibi korunuyor, sahne yalnızca uzaktan
+      // izleniyor.
+      _pos.z += pull;
 
       // Çok hafif nefes. Yatay bileşen yok — kameranın sağa sola
       // oynaması istenmiyor.

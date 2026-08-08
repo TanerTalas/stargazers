@@ -192,6 +192,23 @@ export const CONFIG = {
       { t: 'driftEnd',    pos: [0, 0.44, 4.20], look: [0, 2.55, -3.70] },
     ],
     handheld: 0.18,   // çok hafif nefes; yatayda kaydırmaz (0 = sabit tripod)
+
+    // ─── Dar ekranlarda kadraj (telefon / portre) ───────────────────────────
+    // three.js'te fov DİKEYdir: ekran daralınca dikey açı sabit kalır, yatay
+    // açı çöker ve iki çocuk kadrajın dışında kalır. Aşağıdaki değerler her
+    // yeniden boyutlandırmada kamerayı bu bantta tutar (bkz. main.js/fitFraming).
+    //
+    // Önce fov açılır, yetmezse kamera düz geriye çekilir — ikisi birden,
+    // çünkü yalnız fov açmak balıkgözü, yalnız geri çekmek de çocukları
+    // uzaktaki iki noktaya çeviriyor.
+    fit: {
+      // Karakterlerin oturduğu düzlemde kadraja girmesi gereken yatay
+      // yarı-genişlik (birim). İkisinin siluetleri toplam ±0.83 kaplıyor;
+      // aradaki fark kenar boşluğu.
+      halfWidth: 1.15,
+      maxFov:    50,    // fov bunun üstüne çıkmaz (perspektif bozulmasın)
+      maxPull:   3.5,   // kamera en fazla bu kadar birim geri çekilir
+    },
   },
 
   // ─── Görüntü işleme ───────────────────────────────────────────────────────

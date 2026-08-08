@@ -158,6 +158,37 @@ orbit.dampingFactor = 0.08;
 orbit.target.set(0, 0.8, -1.2);
 orbit.enabled = false;
 
+// ─── Dar ekran kadrajı ──────────────────────────────────────────────────────
+// three.js'te fov dikeydir; ekran daraldıkça yatay görüş açısı çöküyor ve
+// telefonda iki çocuk kadrajın dışında kalıyor. Karakterlerin oturduğu
+// düzlemde en az CONFIG.camera.fit.halfWidth kadar yatay yarı-genişlik
+// görünsün diye önce fov açılır, yetmezse kamera düz geriye çekilir.
+// Geniş ekranlarda ikisi de devreye girmez: değerler olduğu gibi kalır.
+const toRad = (d) => (d * Math.PI) / 180;
+const toDeg = (r) => (r * 180) / Math.PI;
+
+// En dar an: kameranın karakterlere en çok yaklaştığı anahtar.
+const nearestZ = Math.min(...CONFIG.camera.keys.map((k) => k.pos[2]));
+
+function fitFraming() {
+  const F = CONFIG.camera.fit;
+  const aspect = innerWidth / innerHeight;
+  const d0 = nearestZ - W.sitZ;
+
+  // İstenen yarı-genişliğin gerektirdiği tan(fov/2) — d0 mesafesinde.
+  const needTan = F.halfWidth / (aspect * d0);
+  const baseTan = Math.tan(toRad(CONFIG.camera.fov) / 2);
+  const tan = Math.min(Math.max(baseTan, needTan), Math.tan(toRad(F.maxFov) / 2));
+
+  camera.fov = toDeg(2 * Math.atan(tan));
+  camera.aspect = aspect;
+  camera.updateProjectionMatrix();
+
+  // fov tavana dayandıysa kalanı mesafeyle kapat.
+  const needed = F.halfWidth / (aspect * tan);
+  director.setPull(Math.min(Math.max(0, needed - d0), F.maxPull));
+}
+
 // ─── Arayüz ─────────────────────────────────────────────────────────────────
 const ui = {
   play:     document.getElementById('play'),
@@ -274,8 +305,7 @@ function frame() {
 }
 
 addEventListener('resize', () => {
-  camera.aspect = innerWidth / innerHeight;
-  camera.updateProjectionMatrix();
+  fitFraming();
   renderer.setSize(innerWidth, innerHeight);
   composer.setSize(innerWidth, innerHeight);
   if (bloomPass) bloomPass.setSize(innerWidth, innerHeight);
@@ -284,5 +314,6 @@ addEventListener('resize', () => {
 // Konsoldan kurcalamak için: window.SG.scene, window.SG.meteors ...
 window.SG = { THREE, scene, camera, renderer, sky, meteors, terrain, boy, girl, director };
 
+fitFraming();
 document.getElementById('loading').classList.add('gone');
 frame();
