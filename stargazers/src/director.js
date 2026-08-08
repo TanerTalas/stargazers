@@ -20,12 +20,17 @@ function gazeTracks(dir, delay = 0) {
   return {
     // Yana dönüş. Arkadan bakıldığında yüz olmadığı için dönüşün tek okunma
     // yolu siluet; o yüzden açı cömert tutuldu.
+    //
+    // holdGaze ile lookUpBegin arasındaki değerler BİLEREK aynı: o aralık
+    // tam bir duraklama. Araya farklı bir değer koyarsan ikisi birden
+    // öne doğru küçük bir dönüş yapıyor, sonra donup kalıyor ve bu ayrı
+    // bir mini hareket gibi okunuyor.
     yaw: track([
       { t: B.start,        v: dir * 0.05 },
       { t: turn - 0.7,     v: dir * 0.05 },
       { t: turn + 0.9,     v: dir * 0.78 },
       { t: B.holdGaze,     v: dir * 0.72 },
-      { t: B.lookUpBegin,  v: dir * 0.60 },
+      { t: B.lookUpBegin,  v: dir * 0.72 },
       { t: B.lookUpEnd,    v: dir * 0.20 },
       { t: B.driftEnd,     v: dir * 0.15 },
     ], easeInOut),
@@ -37,17 +42,17 @@ function gazeTracks(dir, delay = 0) {
       { t: turn - 0.7,     v: 0 },
       { t: turn + 1.1,     v: dir * 0.26 },
       { t: B.holdGaze,     v: dir * 0.24 },
-      { t: B.lookUpBegin,  v: dir * 0.18 },
+      { t: B.lookUpBegin,  v: dir * 0.24 },
       { t: B.lookUpEnd,    v: dir * 0.05 },
       { t: B.driftEnd,     v: dir * 0.04 },
     ], easeInOut),
 
-    // yukarı bakış: uzun ve yavaş
+    // yukarı bakış: uzun ve yavaş, duraklamadan tek hamlede
     pitch: track([
       { t: B.start,        v: -0.11 },
       { t: turn,           v: -0.03 },
       { t: B.holdGaze,     v: -0.02 },
-      { t: B.lookUpBegin,  v: 0.01 },
+      { t: B.lookUpBegin,  v: -0.02 },
       { t: B.lookUpEnd,    v: 0.70 },
       { t: B.driftEnd,     v: 0.79 },
     ], easeInOut),
@@ -57,6 +62,7 @@ function gazeTracks(dir, delay = 0) {
       { t: B.start,        v: 0 },
       { t: turn + 0.9,     v: -dir * 0.09 },
       { t: B.holdGaze,     v: -dir * 0.08 },
+      { t: B.lookUpBegin,  v: -dir * 0.08 },
       { t: B.lookUpEnd,    v: -dir * 0.02 },
       { t: B.driftEnd,     v: -dir * 0.02 },
     ], easeOut),
@@ -64,7 +70,7 @@ function gazeTracks(dir, delay = 0) {
     // yukarı bakınca gövde geriye yaslanır
     lean: track([
       { t: B.start,        v: -0.05 },
-      { t: B.lookUpBegin,  v: -0.03 },
+      { t: B.lookUpBegin,  v: -0.05 },
       { t: B.lookUpEnd,    v: 0.12 },
       { t: B.driftEnd,     v: 0.14 },
     ], easeInOut),
@@ -77,7 +83,7 @@ function gazeTracks(dir, delay = 0) {
       { t: turn - 0.5,     v: 0 },
       { t: turn + 1.2,     v: -dir * 0.15 },
       { t: B.holdGaze,     v: -dir * 0.14 },
-      { t: B.lookUpBegin,  v: -dir * 0.10 },
+      { t: B.lookUpBegin,  v: -dir * 0.14 },
       { t: B.lookUpEnd,    v: -dir * 0.03 },
       { t: B.driftEnd,     v: -dir * 0.02 },
     ], easeInOut),
