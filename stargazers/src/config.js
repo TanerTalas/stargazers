@@ -28,6 +28,17 @@ export const CONFIG = {
     driftEnd:    14.5,   // kısa kapanış, sahne burada durur
   },
   girlDelay:      1.0,   // kız oğlandan bu kadar sonra döner
+
+  // ─── İmleç takibi ─────────────────────────────────────────────────────────
+  // Intro bittikten sonra karakterlerin başı fareyi yavaşça takip eder.
+  // Dokunmatik cihazlarda ve serbest kamerada devre dışı.
+  pointer: {
+    enabled:      true,
+    yaw:          0.26,   // yatayda en fazla sapma (radyan, ~15°)
+    pitch:        0.17,   // yukarıda en fazla ek eğim (radyan, ~10°)
+    // Aşağı bakış YOK: fare aşağı inince kafa nötr poza döner, altına inmez.
+    responseTime: 0.9,    // yumuşatma zaman sabiti (sn) — büyüdükçe yavaşlar
+  },
   loop: false,           // true yaparsan sahne başa sarar
 
   // ─── Gökyüzü ──────────────────────────────────────────────────────────────

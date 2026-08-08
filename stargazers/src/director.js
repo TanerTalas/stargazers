@@ -9,7 +9,7 @@
  */
 import * as THREE from 'three';
 import { CONFIG, beat } from './config.js';
-import { track, easeInOut, easeOut, noise2 } from './util.js';
+import { track, easeInOut, easeOut, noise2, clamp } from './util.js';
 
 const B = CONFIG.beats;
 
@@ -114,19 +114,47 @@ export function createDirector(baseY = 0) {
 
   const duration = B.driftEnd;
 
+  // ── imleç takibi ────────────────────────────────────────────────────────
+  // Zaman çizelgesindeki pozun ÜSTÜNE binen ek ofset. Kapalıyken hedef 0
+  // olduğu için kafa kendiliğinden nötr poza geri süzülür.
+  const P = CONFIG.pointer;
+  const pointer = { x: 0, y: 0, active: false };
+  const follow = [{ x: 0, y: 0 }, { x: 0, y: 0 }];
+
   return {
     duration,
 
+    /** @param {number} nx  -1..1 (sağ +)  @param {number} ny  -1..1 (yukarı +) */
+    setPointer(nx, ny) { pointer.x = nx; pointer.y = ny; },
+    setPointerActive(on) { pointer.active = on; },
+
     /** Karakterlerin duruşu. Serbest kamerada da çalışmaya devam eder. */
-    updateCharacters(t, real, boy, girl) {
-      for (const [c, g] of [[boy, boyGaze], [girl, girlGaze]]) {
+    updateCharacters(t, real, boy, girl, dt = 1 / 60) {
+      // Hedef ofset. ny negatifken (fare aşağıda) 0'a kırpılıyor:
+      // karakterler aşağı bakamaz, yalnızca nötre döner.
+      const tx = pointer.active ? clamp(pointer.x, -1, 1) : 0;
+      const ty = pointer.active ? clamp(pointer.y, 0, 1) : 0;
+
+      const pairs = [[boy, boyGaze], [girl, girlGaze]];
+      for (let i = 0; i < pairs.length; i++) {
+        const [c, g] = pairs[i];
+
+        // Üstel yumuşatma — takibi yavaş kılan şey bu. İki karakterin zaman
+        // sabiti hafif farklı, yoksa kafalar tıpatıp aynı anda dönüp
+        // mekanik duruyor.
+        const s = follow[i];
+        const k = 1 - Math.exp(-dt / (P.responseTime * (1 + i * 0.15)));
+        s.x += (tx - s.x) * k;
+        s.y += (ty - s.y) * k;
+
         c.idle(real);
         // Karakterin yerel eksen yönü. GLB modelleri 180° çevrildiği için
         // pitch ve roll ters işaretli uygulanmalı (bkz. character.js).
         const f = c.flip ?? 1;
-        // idle() baş dönüşüne küçük bir salınım ekler, üstüne pozu bindiriyoruz
-        c.head.rotation.x = g.pitch(t) * f;
-        c.head.rotation.y = g.yaw(t);
+        // idle() baş dönüşüne küçük bir salınım ekler, üstüne pozu bindiriyoruz.
+        // Ekranda sağ = dünyada +X = negatif yaw, o yüzden s.x çıkarılıyor.
+        c.head.rotation.x = (g.pitch(t) + s.y * P.pitch) * f;
+        c.head.rotation.y = g.yaw(t) - s.x * P.yaw;
         c.head.rotation.z += g.roll(t) * f;
         c.torso.rotation.x = g.lean(t) * f;
         c.torso.rotation.y = g.bodyYaw(t);

@@ -199,6 +199,24 @@ ui.scrub.oninput = (e) => {
 };
 ui.free.onclick = () => setFreeCam(!freeCam);
 
+// ─── İmleç takibi ───────────────────────────────────────────────────────────
+// Dokunmatik cihazlarda tamamen kapalı: gerçek bir imleç yok, parmakla
+// dokunma "son konum"da takılı kalıp kafayı orada dondururdu.
+const canFollow = CONFIG.pointer.enabled
+  && matchMedia('(hover: hover) and (pointer: fine)').matches;
+let pointerSeen = false;
+
+if (canFollow) {
+  addEventListener('pointermove', (e) => {
+    if (e.pointerType === 'touch') return;
+    pointerSeen = true;
+    director.setPointer(
+      (e.clientX / innerWidth) * 2 - 1,
+      -((e.clientY / innerHeight) * 2 - 1)   // yukarı = +
+    );
+  }, { passive: true });
+}
+
 addEventListener('keydown', (e) => {
   if (e.code === 'Space') { e.preventDefault(); setPlaying(!playing); }
   if (e.key === 'r' || e.key === 'R') ui.replay.click();
@@ -219,7 +237,12 @@ function frame() {
     if (CONFIG.loop && sceneTime > director.duration) sceneTime = 0;
   }
 
-  director.updateCharacters(sceneTime, real, boy, girl);
+  // Baş takibi yalnızca intro bittikten sonra ve serbest kamera kapalıyken.
+  director.setPointerActive(
+    canFollow && pointerSeen && !freeCam && sceneTime >= director.duration
+  );
+  director.updateCharacters(sceneTime, real, boy, girl, dt);
+
   // serbest kamerada yönetmen kameraya karışmaz, yoksa ikisi çakışır
   if (freeCam) orbit.update();
   else director.updateCamera(sceneTime, real, camera);
