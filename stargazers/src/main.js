@@ -160,11 +160,12 @@ orbit.enabled = false;
 
 // ─── Arayüz ─────────────────────────────────────────────────────────────────
 const ui = {
-  play:    document.getElementById('play'),
-  replay:  document.getElementById('replay'),
-  scrub:   document.getElementById('scrub'),
-  free:    document.getElementById('free'),
-  panel:   document.getElementById('panel'),
+  play:     document.getElementById('play'),
+  replay:   document.getElementById('replay'),
+  free:     document.getElementById('free'),
+  collapse: document.getElementById('collapse'),
+  panel:    document.getElementById('panel'),
+  sign:     document.getElementById('sign'),
 };
 
 let sceneTime = 0;
@@ -180,7 +181,7 @@ if (params.has('t')) {
 
 const setPlaying = (v) => {
   playing = v;
-  ui.play.textContent = v ? '❚❚' : '▶';
+  ui.play.textContent = v ? 'Duraklat' : 'Devam et';
 };
 setPlaying(playing);
 
@@ -191,13 +192,23 @@ const setFreeCam = (v) => {
   if (v) orbit.target.set(0, 0.8, -1.2);
 };
 
+// Panel intro boyunca gizli. Bir kez göründükten sonra kalıcı: "baştan
+// başlat"tan sonra tekrar 14 saniye kaybolsa kullanıcı arayüzü bozuk sanıyor.
+let revealed = false;
+const reveal = () => {
+  if (revealed) return;
+  revealed = true;
+  ui.panel.classList.remove('hidden');
+  ui.sign.classList.remove('hidden');
+};
+
+// ?t= ile açıldıysa sahne zaten inceleniyor demektir, paneli bekletme.
+if (params.has('t')) reveal();
+
 ui.play.onclick = () => setPlaying(!playing);
 ui.replay.onclick = () => { sceneTime = 0; setPlaying(true); };
-ui.scrub.oninput = (e) => {
-  sceneTime = (+e.target.value / 1000) * director.duration;
-  setPlaying(false);
-};
 ui.free.onclick = () => setFreeCam(!freeCam);
+ui.collapse.onclick = () => ui.panel.classList.toggle('collapsed');
 
 // ─── İmleç takibi ───────────────────────────────────────────────────────────
 // Dokunmatik cihazlarda tamamen kapalı: gerçek bir imleç yok, parmakla
@@ -221,7 +232,10 @@ addEventListener('keydown', (e) => {
   if (e.code === 'Space') { e.preventDefault(); setPlaying(!playing); }
   if (e.key === 'r' || e.key === 'R') ui.replay.click();
   if (e.key === 'f' || e.key === 'F') setFreeCam(!freeCam);
-  if (e.key === 'h' || e.key === 'H') ui.panel.classList.toggle('gone');
+  if (e.key === 'h' || e.key === 'H') {
+    ui.panel.classList.toggle('gone');
+    ui.sign.classList.toggle('gone');
+  }
 });
 
 // ─── Döngü ──────────────────────────────────────────────────────────────────
@@ -253,7 +267,7 @@ function frame() {
   terrain.update(real);
   grainPass.uniforms.uSeed.value = Math.random() * 1000;
 
-  ui.scrub.value = String(Math.min(1000, (sceneTime / director.duration) * 1000));
+  if (sceneTime >= director.duration) reveal();
 
   composer.render();
   requestAnimationFrame(frame);
