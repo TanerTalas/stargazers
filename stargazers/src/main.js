@@ -212,7 +212,7 @@ if (params.has('t')) {
 
 const setPlaying = (v) => {
   playing = v;
-  ui.play.textContent = v ? 'Duraklat' : 'Devam et';
+  ui.play.textContent = v ? 'Pause' : 'Resume';
 };
 setPlaying(playing);
 
