@@ -92,26 +92,25 @@ export const CONFIG = {
   },
 
   // ─── Yamaç ────────────────────────────────────────────────────────────────
+  // Prosedürel arazi yerine GLB mesh. Model 1.9 x 0.49 x 1.76 birimlik bir
+  // tepe; sırtı z ≈ -0.5 civarında, oradan -Z'ye doğru iniyor.
   terrain: {
-    size:        90,     // arazi karesinin kenarı
-    segments:    220,    // çözünürlük (düşürürsen daha hızlı çalışır)
-    dropDepth:   26,     // kenardan sonra ne kadar aşağı iniyor
-    dropStart:   0.30,   // düşüşün başladığı z (world.sitZ bundan büyük olmalı)
-    dropEnd:    -7.0,    // düşüşün tamamlandığı z
-    edgeWobble:  0.25,   // kenar çizgisinin düzensizliği (dropStart'ı aşmamalı)
-    rollAmp:     0.55,   // tepedeki yumuşak dalgalanma
-    // Kamera + karakterlerin bulunduğu bölge düz tutulur, dalgalanma
-    // bu yarıçapın dışında devreye girer.
-    flatRadius:  6.0,
-    flatCenterZ: 2.0,
-    color:       '#1b2130',   // gece için koyu ama tamamen siyah değil
-    // Uzak tepe siluetleri. Kapalıyken yamacın kenarından sonrası
-    // tamamen gökyüzü olur.
-    ridges:      false,
+    model:    './assets/hill.glb',
+    scale:    14,          // modeli sahne ölçeğine büyütür
+    offset:   [0, 7.3],    // [x, z] — sırtı world.sitZ'nin hemen önüne getirir
+    fieldRes: 192,         // yükseklik ızgarası çözünürlüğü (yerleşim için)
+    // Tepe yuvarlak olduğu için yüzeyin çoğu ay ışığını dik alıyor;
+    // prosedürel düz araziye göre çok daha koyu bir renk gerekiyor.
+    color:    '#0c1017',
   },
 
   grass: {
-    enabled:  true,
+    // Kapalı. Bu çim eski düz prosedürel arazi için ayarlanmıştı; heykel
+    // gibi modellenmiş tepenin üstünde yapraklar dağınık çam ağacı gibi
+    // okunuyor ve zemini gereksiz aydınlatıyor. Tepenin kendi yüzey
+    // detayı yeterli. Açmak istersen yaprakları çok daha kısa ve
+    // yoğun yapman, rengini de zeminle yakınlaştırman gerekir.
+    enabled:  false,
     count:    38000,   // performans sorunu olursa düşür ya da kapat
     // Kameranın durduğu z ≈ 2'nin ilerisinde bitmeli, yoksa objektifin
     // dibindeki çimler ekranı kaplayan bir duvara dönüşüyor.
@@ -120,10 +119,11 @@ export const CONFIG = {
     area:     [-10, 10, -0.9, 7.6],  // [xMin, xMax, zMin, zMax]
     // Kameraya yakın yaprakların kısaltılacağı bölge: [x, z, yarıçap]
     cameraClear: [0, 5.0, 3.4],
+    minY:     -2.0,   // yamacın bu yüksekliğin altına çim ekilmez
     height:   [0.05, 0.13],
     wind:     0.5,
-    color:    '#141a25',
-    tipColor: '#33405a',   // uçlar gökyüzünden ışık alır
+    color:    '#0e131c',
+    tipColor: '#2b3750',   // uçlar gökyüzünden ışık alır
   },
 
   // ─── Karakterler ──────────────────────────────────────────────────────────

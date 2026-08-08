@@ -4,8 +4,8 @@ Bir yamacın ucunda oturan iki çocuk. Önce birbirlerine bakıyorlar, sonra
 başlarını yavaşça kaldırıp gökyüzünü izliyorlar; kamera da onlarla birlikte
 yukarı dönüyor. Yıldızlar, samanyolu, ay ve yavaşça geçen meteorlar.
 
-Three.js. Karakterler dışında hiçbir dış varlık yok — gökyüzü, yamaç, çim ve
-meteorlar tamamen kodla üretiliyor.
+Three.js. Karakterler ve yamaç GLB mesh; gökyüzü, yıldızlar ve meteorlar
+tamamen kodla üretiliyor.
 
 ## Çalıştırma
 
@@ -39,7 +39,7 @@ yazılı. Dosyayı kaydet, sayfayı yenile.
 - `camera.keys` — kamera duruşları (`y` değerleri zemine görecelidir)
 - `sky` / `stars` — renkler, yıldız sayısı, samanyolunun eğimi
 - `meteors` — hız, sıklık, düşüş yönü, doğdukları bölge
-- `grass.count` — makine zorlanırsa ilk buradan kıs, ya da `enabled: false`
+- `terrain.scale` / `terrain.offset` — yamacın ölçeği ve konumu
 - `post.bloom` — kapatırsan belirgin performans kazancı
 
 ## Yapı
@@ -52,13 +52,14 @@ src/
   util.js           gürültü, easing, zaman çizelgesi
   sky.js            gökyüzü kubbesi, yıldızlar, samanyolu, ay
   meteors.js        meteor havuzu
-  terrain.js        yamaç, çim
+  terrain.js        yamaç mesh'i + yükseklik ızgarası, (kapalı) çim
   character.js      GLB yükleme + kemik erişimi
   director.js       kamera ve karakter duruşlarının zaman çizelgesi
   main.js           sahne kurulumu, ışıklar, post-processing, döngü
 assets/
+  hill.glb          yamaç mesh'i
   *_rigged.glb      iskelet eklenmiş karakterler
-  source/           ham modeller
+  source/           ham karakter modelleri
 tools/              rigged GLB üreten Python betikleri
 ```
 

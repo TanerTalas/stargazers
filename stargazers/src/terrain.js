@@ -1,61 +1,80 @@
-/** Yamaç, üstündeki çim ve ufuktaki uzak tepe siluetleri. */
-import * as THREE from 'three';
-import { CONFIG } from './config.js';
-import { fbm, smoothstep, rand } from './util.js';
-
 /**
- * Arazinin yükseklik fonksiyonu. Karakterler bunu kullanarak
- * tam zemine oturuyor, çim de buna göre serpiliyor.
+ * Yamaç: GLB mesh + üstünde instanced çim.
  *
- * z büyükken düz tepe, z küçülünce dik iniş.
+ * Model (assets/hill.glb) Meshy'den geliyor — normal, UV ve materyal yok,
+ * sadece POSITION. Normaller yüklenirken hesaplanıyor.
+ *
+ * Karakterlerin ve çimin yüzeye oturabilmesi için mesh'ten bir **yükseklik
+ * ızgarası** çıkarılıyor: her vertex kendi hücresine düşüyor, hücrede en
+ * yüksek Y tutuluyor. Sonra iki doğrusal ara değerle örnekleniyor. Raycast
+ * yerine bunu kullanıyoruz; 324 bin üçgene karşı on binlerce ışın atmak
+ * yükleme süresini dakikalara çıkarırdı.
  */
-export function terrainHeight(x, z) {
-  const T = CONFIG.terrain;
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { CONFIG } from './config.js';
+import { rand, smoothstep } from './util.js';
 
-  // kenar çizgisi düz olmasın diye hafif dalgalandır
-  const wobble = fbm(x * 0.12, 7.3, 2) * T.edgeWobble;
-  const t = smoothstep(T.dropEnd, T.dropStart + wobble, z);
+const loader = new GLTFLoader();
 
-  // Aksiyonun geçtiği bölgeyi düzleştir. Kamera ve karakter yükseklikleri
-  // tek bir zemin referansına göre ayarlanıyor; burada tümsek olursa
-  // kamera yere gömülüyor ya da karakterler havada kalıyor.
-  const d = Math.hypot(x, z - T.flatCenterZ);
-  const flat = smoothstep(T.flatRadius, T.flatRadius + 10, d);
+// ─── Yükseklik ızgarası ─────────────────────────────────────────────────────
+function buildHeightField(object, res) {
+  const box = new THREE.Box3().setFromObject(object);
+  const minX = box.min.x, minZ = box.min.z;
+  const spanX = box.max.x - minX, spanZ = box.max.z - minZ;
 
-  // tepedeki yumuşak dalgalanma
-  const roll = (fbm(x * 0.085, z * 0.085, 4) * T.rollAmp
-              + fbm(x * 0.30, z * 0.30, 3) * T.rollAmp * 0.22) * flat;
+  const h = new Float32Array(res * res).fill(-Infinity);
+  const v = new THREE.Vector3();
 
-  // düşüşün profili: kenardan sonra hızlanarak iner
-  const fall = Math.pow(1 - t, 1.5) * T.dropDepth;
-  return roll * t - fall;
-}
-
-// ─── Yamaç yüzeyi ───────────────────────────────────────────────────────────
-function createGround() {
-  const T = CONFIG.terrain;
-  const geo = new THREE.PlaneGeometry(T.size, T.size, T.segments, T.segments);
-  geo.rotateX(-Math.PI / 2);   // XZ düzlemine yatır
-
-  const pos = geo.attributes.position;
-  for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i), z = pos.getZ(i);
-    pos.setY(i, terrainHeight(x, z));
-  }
-  pos.needsUpdate = true;
-  geo.computeVertexNormals();
-
-  const mat = new THREE.MeshStandardMaterial({
-    color: new THREE.Color(CONFIG.terrain.color),
-    roughness: 0.97,
-    metalness: 0.0,
+  object.traverse((o) => {
+    if (!o.isMesh) return;
+    const pos = o.geometry.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      v.fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld);
+      const gx = Math.min(res - 1, Math.max(0, Math.floor(((v.x - minX) / spanX) * res)));
+      const gz = Math.min(res - 1, Math.max(0, Math.floor(((v.z - minZ) / spanZ) * res)));
+      const k = gz * res + gx;
+      if (v.y > h[k]) h[k] = v.y;
+    }
   });
 
-  const mesh = new THREE.Mesh(geo, mat);
-  mesh.receiveShadow = true;
-  // Mesh'i KAYDIRMA. terrainHeight() dünya koordinatıyla çağrılıyor;
-  // buraya bir offset koyarsan karakterler ve çim yüzeyden kopar.
-  return mesh;
+  // Boş hücreleri komşularından doldur (mesh kenarlarında birkaç tane olur)
+  for (let pass = 0; pass < 4; pass++) {
+    let filled = 0;
+    for (let z = 0; z < res; z++) {
+      for (let x = 0; x < res; x++) {
+        const k = z * res + x;
+        if (h[k] !== -Infinity) continue;
+        let sum = 0, n = 0;
+        for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const nx = x + dx, nz = z + dz;
+          if (nx < 0 || nz < 0 || nx >= res || nz >= res) continue;
+          const nv = h[nz * res + nx];
+          if (nv !== -Infinity) { sum += nv; n++; }
+        }
+        if (n) { h[k] = sum / n; filled++; }
+      }
+    }
+    if (!filled) break;
+  }
+  for (let i = 0; i < h.length; i++) if (h[i] === -Infinity) h[i] = box.min.y;
+
+  return {
+    box,
+    /** Dünya (x,z) noktasındaki yüzey yüksekliği. */
+    sample(x, z) {
+      const fx = ((x - minX) / spanX) * res - 0.5;
+      const fz = ((z - minZ) / spanZ) * res - 0.5;
+      const x0 = Math.min(res - 2, Math.max(0, Math.floor(fx)));
+      const z0 = Math.min(res - 2, Math.max(0, Math.floor(fz)));
+      const tx = Math.min(1, Math.max(0, fx - x0));
+      const tz = Math.min(1, Math.max(0, fz - z0));
+      const a = h[z0 * res + x0],       b = h[z0 * res + x0 + 1];
+      const c = h[(z0 + 1) * res + x0], d = h[(z0 + 1) * res + x0 + 1];
+      return (a + (b - a) * tx) * (1 - tz) + (c + (d - c) * tx) * tz;
+    },
+    shift(dy) { for (let i = 0; i < h.length; i++) h[i] += dy; },
+  };
 }
 
 // ─── Çim ────────────────────────────────────────────────────────────────────
@@ -81,7 +100,7 @@ function bladeGeometry() {
   return g;
 }
 
-function createGrass(uniforms) {
+function createGrass(uniforms, heightAt) {
   const G = CONFIG.grass;
   const geo = bladeGeometry();
 
@@ -141,11 +160,10 @@ function createGrass(uniforms) {
   for (let i = 0; i < G.count; i++) {
     const x = rand(xMin, xMax);
     const z = rand(zMin, zMax);
+    const y = heightAt(x, z);
 
-    const y = terrainHeight(x, z);
-
-    // uçurumun aşağısına çim ekme
-    if (y < -1.5) continue;
+    // yamacın çok aşağısına çim ekme
+    if (y < CONFIG.grass.minY) continue;
 
     // Kameraya yaklaştıkça yaprakları kısalt. Tamamen silersen altta
     // çıplak bir şerit kalıyor; olduğu gibi bırakırsan objektifin
@@ -166,59 +184,49 @@ function createGrass(uniforms) {
   return mesh;
 }
 
-// ─── Uzaktaki tepeler ───────────────────────────────────────────────────────
-/** Ufka derinlik katan, gittikçe soluklaşan siluet katmanları. */
-function createRidges() {
-  const group = new THREE.Group();
-  const LAYERS = [
-    { dist: 120, height: 11, color: '#0b0f1b', seed: 3.1 },
-    { dist: 190, height: 17, color: '#101627', seed: 8.7 },
-    { dist: 280, height: 26, color: '#151c31', seed: 15.2 },
-  ];
-
-  for (const L of LAYERS) {
-    // Geniş tut: dar kalırsa katmanın yan kenarı kadraja dikey çizgi olarak girer.
-    const W = L.dist * 7.0;
-    const N = 120;
-    const shape = new THREE.Shape();
-    shape.moveTo(-W / 2, -60);
-
-    for (let i = 0; i <= N; i++) {
-      const u = i / N;
-      const x = -W / 2 + u * W;
-      const h = (fbm(u * 4.5 + L.seed, L.seed, 4) * 0.5 + 0.5) * L.height
-              + fbm(u * 13 + L.seed, L.seed * 2, 3) * L.height * 0.16;
-      shape.lineTo(x, h - L.height * 0.35);
-    }
-    shape.lineTo(W / 2, -60);
-    shape.closePath();
-
-    const mesh = new THREE.Mesh(
-      new THREE.ShapeGeometry(shape),
-      // depthWrite açık olmalı: kapalıyken arkadaki yıldızlar tepelerin
-      // içinden görünüyordu.
-      new THREE.MeshBasicMaterial({ color: new THREE.Color(L.color) })
-    );
-    mesh.position.set(0, -4, -L.dist);
-    mesh.renderOrder = -800;
-    group.add(mesh);
-  }
-  return group;
-}
-
 // ─── Dışa açılan API ────────────────────────────────────────────────────────
-export function createTerrain(scene) {
+export async function createTerrain(scene) {
+  const T = CONFIG.terrain;
   const uniforms = { uTime: { value: 0 } };
   const group = new THREE.Group();
 
-  group.add(createGround());
-  if (CONFIG.grass.enabled) group.add(createGrass(uniforms));
-  if (CONFIG.terrain.ridges) group.add(createRidges());
+  const gltf = await loader.loadAsync(T.model);
+  const hill = gltf.scene;
 
+  hill.scale.setScalar(T.scale);
+  hill.position.set(T.offset[0], 0, T.offset[1]);
+  hill.updateMatrixWorld(true);
+
+  const mat = new THREE.MeshStandardMaterial({
+    color: new THREE.Color(T.color),
+    roughness: 0.97,
+    metalness: 0.0,
+  });
+  hill.traverse((o) => {
+    if (!o.isMesh) return;
+    o.geometry.computeVertexNormals();   // modelde normal yok
+    o.material = mat;
+    o.receiveShadow = true;
+  });
+
+  // Yükseklik ızgarasını kur, sonra tepeyi dikeyde kaydır: karakterlerin
+  // oturduğu noktadaki yüzey tam y = 0'a gelsin. Kamera anahtarları da
+  // bu referansa göre yazıldığı için kadraj kendiliğinden tutuyor.
+  const field = buildHeightField(hill, T.fieldRes);
+  const h0 = field.sample(0, CONFIG.world.sitZ);
+  hill.position.y = -h0;
+  hill.updateMatrixWorld(true);
+  field.shift(-h0);
+
+  const heightAt = (x, z) => field.sample(x, z);
+
+  group.add(hill);
+  if (CONFIG.grass.enabled) group.add(createGrass(uniforms, heightAt));
   scene.add(group);
 
   return {
     group,
+    heightAt,
     update(t) { uniforms.uTime.value = t; },
   };
 }

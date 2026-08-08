@@ -10,7 +10,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CONFIG } from './config.js';
 import { createSky } from './sky.js';
 import { createMeteors } from './meteors.js';
-import { createTerrain, terrainHeight } from './terrain.js';
+import { createTerrain } from './terrain.js';
 import { createCharacter } from './character.js';
 import { createDirector } from './director.js';
 
@@ -44,13 +44,15 @@ moonLight.shadow.camera.bottom = -6;
 moonLight.shadow.bias = -0.0012;
 scene.add(moonLight);
 
-// gökyüzünden gelen yumuşak dolgu — tamamen siyah gölge kalmasın
-const hemi = new THREE.HemisphereLight(0x4c5c92, 0x080b14, 1.5);
+// Gökyüzünden gelen yumuşak dolgu. Düşük tutulmalı: yamacın yüzeyi yukarı
+// baktığı için bu ışığı tam alıyor ve zemin hızla parlıyor. Karakterler
+// yandan/arkadan aydınlandığı için buradan az etkileniyorlar.
+const hemi = new THREE.HemisphereLight(0x4c5c92, 0x080b14, 0.5);
 scene.add(hemi);
 
 // Karakterlerin kenarlarını çizen soğuk kontur ışığı. Kameranın arkasından
 // değil, hafif yandan-arkadan gelir; siluetin çizgisi böyle ortaya çıkıyor.
-const rim = new THREE.DirectionalLight(0x9fc0ff, 1.6);
+const rim = new THREE.DirectionalLight(0x9fc0ff, 2.2);
 rim.position.set(-3.5, 2.2, -3.0);
 scene.add(rim);
 
@@ -62,18 +64,18 @@ scene.add(warmFill);
 // ─── Sahne içeriği ──────────────────────────────────────────────────────────
 const sky = createSky(scene);
 const meteors = createMeteors(scene);
-const terrain = createTerrain(scene);
 
+// GLB yüklemeleri asenkron — modüller üst seviye await destekliyor.
 const W = CONFIG.world;
-// GLB yüklemesi asenkron — modüller üst seviye await destekliyor.
-const [boy, girl] = await Promise.all([
+const [terrain, boy, girl] = await Promise.all([
+  createTerrain(scene),
   createCharacter(CONFIG.boy, 'boy'),
   createCharacter(CONFIG.girl, 'girl'),
 ]);
 
-// İkisini de aynı yüksekliğe oturt: arazi gürültüsü yüzünden biri diğerinden
-// alçak kalırsa yan yana oturmuş görünmüyorlar.
-const baseY = (terrainHeight(W.boyX, W.sitZ) + terrainHeight(W.girlX, W.sitZ)) / 2;
+// İkisini de aynı yüksekliğe oturt: yamaç eğimli olduğu için biri
+// diğerinden alçak kalırsa yan yana oturmuş görünmüyorlar.
+const baseY = (terrain.heightAt(W.boyX, W.sitZ) + terrain.heightAt(W.girlX, W.sitZ)) / 2;
 
 function place(ch, x, yawToward) {
   ch.root.position.set(x, baseY, W.sitZ);
