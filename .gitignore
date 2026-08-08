@@ -1,0 +1,34 @@
+# ── Yalnızca yapay zekâ asistanlarını ilgilendiren dosyalar ────────────────
+# Proje koduna dahil değiller, repoya girmezler.
+CLAUDE.md
+.claude/
+.cursor/
+.cursorrules
+.aider*
+.windsurfrules
+.github/copilot-instructions.md
+
+# ── Python (tools/ altındaki rig betikleri) ────────────────────────────────
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# ── Node ───────────────────────────────────────────────────────────────────
+node_modules/
+npm-debug.log*
+yarn-error.log*
+
+# ── Editör ve işletim sistemi ──────────────────────────────────────────────
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ── Geçici ─────────────────────────────────────────────────────────────────
+*.log
+tmp/
+dist/

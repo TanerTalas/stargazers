@@ -1,0 +1,184 @@
+/**
+ * Sahnenin tüm ayarları burada. 3D bilmeden de oynayabilmen için
+ * her değerin ne yaptığı yanına yazılı. Dosyayı kaydet, sayfayı yenile.
+ */
+
+export const CONFIG = {
+  // ─── Sahne yerleşimi ──────────────────────────────────────────────────────
+  // Karakterler -Z yönüne, yamacın aşağı indiği tarafa bakar.
+  // Kamera +Z tarafında, yani arkalarında durur.
+  world: {
+    edgeZ: 0,          // yamacın kırıldığı çizgi
+    boyX: -0.46,       // oğlanın yatay konumu
+    girlX: +0.46,      // kızın yatay konumu
+    // Kenardan biraz geride otursunlar: terrain.dropStart'ın gerisinde
+    // kalırlarsa yamacın dudağı onları yarı yarıya kapatıyor.
+    sitZ: 0.75,
+  },
+
+  // ─── Zaman çizelgesi (saniye) ─────────────────────────────────────────────
+  // Sahne bu anahtar anlar arasında yumuşak geçiş yapar.
+  beats: {
+    start:        0.0,   // ufka bakarak otururlar
+    boyTurns:     3.2,   // oğlan başını kıza çevirir
+    girlTurns:    4.4,   // kız da ona döner
+    holdGaze:     7.0,   // bir süre birbirlerine bakarlar
+    lookUpBegin:  8.6,   // başlar çapraz yukarı kalkmaya başlar
+    lookUpEnd:   14.5,   // gökyüzüne bakıyorlar
+    driftEnd:    24.0,   // yavaş sürüklenme, sahne burada durur
+  },
+  loop: false,           // true yaparsan sahne başa sarar
+
+  // ─── Gökyüzü ──────────────────────────────────────────────────────────────
+  sky: {
+    zenith:   '#05060f',   // tepe rengi
+    mid:      '#101a3a',   // orta kuşak
+    horizon:  '#2a3358',   // ufka yakın
+    glow:     '#4a4270',   // ufuktaki sıcak parıltı
+    glowPower: 7.0,        // parıltının ne kadar dar olduğu (büyük = daha dar)
+    nebula:   0.35,        // samanyolu bulutunun yoğunluğu (0 = kapalı)
+  },
+
+  stars: {
+    count:       5200,   // dağınık yıldız sayısı
+    bandCount:   3400,   // samanyolu kuşağındaki ek yıldızlar
+    radius:      420,    // yıldız küresinin yarıçapı
+    sizeMin:     0.7,
+    sizeMax:     3.4,
+    twinkle:     0.55,   // 0 = sabit, 1 = çok kıpırdak
+    bandTilt:    0.62,   // samanyolu kuşağının eğimi (radyan)
+  },
+
+  moon: {
+    enabled:  true,
+    dir:      [-0.34, 0.46, -0.82],  // gökyüzündeki yönü (ışık da buradan gelir)
+    distance: 300,
+    size:     11,
+    glow:     46,
+    color:    '#cfe0ff',
+  },
+
+  // ─── Meteorlar ────────────────────────────────────────────────────────────
+  meteors: {
+    poolSize:     10,     // aynı anda var olabilecek en fazla meteor
+    interval:     [1.3, 3.0],   // iki meteor arası bekleme aralığı (sn)
+    burstChance:  0.10,   // arada bir gelen ikili/üçlü geçiş ihtimali
+    burstCount:   [2, 3],
+
+    // Hepsi bu yöne düşer. Rastgele yön verirsen çapraz kesişiyorlar.
+    // Aşağı bileşen baskın olmalı ki kadrajın üstünden girsinler.
+    direction:    [0.34, -0.90, -0.26],
+    dirJitter:    0.06,   // ortak yönden izin verilen sapma (radyan)
+
+    // Gökyüzünde geçecekleri hedef bölge. spread = ön yönden sapma,
+    // elevation = ufuktan yükseklik (radyan).
+    // Kamera en fazla ~35° yukarı bakıyor; hedefi bunun üstüne koyarsan
+    // meteorlar hiç kadraja girmiyor.
+    spread:       0.62,
+    elevation:    [0.16, 0.62],
+    minSeparation: 0.26,  // ardışık meteorlar arası en az açı (radyan)
+    // Hedefin ne kadar yukarı akışından başlar. hız × ömür'den KÜÇÜK
+    // olmalı, yoksa meteor hedefe varamadan sönüyor.
+    entry:        [45, 85],
+
+    // Yavaş ve sakin. hız × ömür = kat edilen yol.
+    speed:        [26, 42],
+    life:         [4.0, 6.0],
+    length:       [26, 58],
+    width:        [1.4, 3.2],
+    color:        '#eaf2ff',
+    warmColor:    '#ffd9a8',  // bazıları sıcak tonda düşer
+    warmChance:   0.28,
+  },
+
+  // ─── Yamaç ────────────────────────────────────────────────────────────────
+  terrain: {
+    size:        90,     // arazi karesinin kenarı
+    segments:    220,    // çözünürlük (düşürürsen daha hızlı çalışır)
+    dropDepth:   26,     // kenardan sonra ne kadar aşağı iniyor
+    dropStart:   0.30,   // düşüşün başladığı z (world.sitZ bundan büyük olmalı)
+    dropEnd:    -7.0,    // düşüşün tamamlandığı z
+    edgeWobble:  0.25,   // kenar çizgisinin düzensizliği (dropStart'ı aşmamalı)
+    rollAmp:     0.55,   // tepedeki yumuşak dalgalanma
+    // Kamera + karakterlerin bulunduğu bölge düz tutulur, dalgalanma
+    // bu yarıçapın dışında devreye girer.
+    flatRadius:  6.0,
+    flatCenterZ: 2.0,
+    color:       '#1b2130',   // gece için koyu ama tamamen siyah değil
+    // Uzak tepe siluetleri. Kapalıyken yamacın kenarından sonrası
+    // tamamen gökyüzü olur.
+    ridges:      false,
+  },
+
+  grass: {
+    enabled:  true,
+    count:    38000,   // performans sorunu olursa düşür ya da kapat
+    // Kameranın durduğu z ≈ 2'nin ilerisinde bitmeli, yoksa objektifin
+    // dibindeki çimler ekranı kaplayan bir duvara dönüşüyor.
+    // zMax kameranın başlangıç z'sini (4.7) geçmeli, yoksa objektifle
+    // çimin bittiği yer arasında çıplak bir şerit kalıyor.
+    area:     [-10, 10, -0.9, 7.6],  // [xMin, xMax, zMin, zMax]
+    // Kameraya yakın yaprakların kısaltılacağı bölge: [x, z, yarıçap]
+    cameraClear: [0, 5.0, 3.4],
+    height:   [0.05, 0.13],
+    wind:     0.5,
+    color:    '#141a25',
+    tipColor: '#33405a',   // uçlar gökyüzünden ışık alır
+  },
+
+  // ─── Karakterler ──────────────────────────────────────────────────────────
+  // Gece sahnesi: renkler koyu, biçimi arkadan gelen ay ışığı çiziyor.
+  // GLB sürümü: modeller assets/ altında, iskelet + ağırlık eklenmiş halleri.
+  // standHeight = ayakta boy (birim), hipFraction = kalçanın tabandan oranı.
+  // Figür kalçaya kadar zeminin altına gömülüyor; oturma izlenimi böyle veriliyor.
+  boy: {
+    model: './assets/boy_rigged.glb',
+    top:   '#1e2c3a',
+    standHeight: 1.45,
+    hipFraction: 0.275,
+  },
+  girl: {
+    model: './assets/girl_rigged.glb',
+    top:   '#2e1f2b',
+    standHeight: 1.36,
+    hipFraction: 0.275,
+  },
+
+  // ─── Kamera ───────────────────────────────────────────────────────────────
+  camera: {
+    fov:   38,
+    // Zaman çizelgesindeki anahtar duruşlar: [konum, baktığı nokta]
+    // Kamera çocukların baş hizasının ALTINDA kalmalı; yoksa gökyüzü yerine
+    // karanlık yamaca karşı siluet oluyorlar.
+    // y değerleri zemine göredir; director bunlara oturma yüksekliğini ekler.
+    //
+    // Kamera TAM ARKADA ve ORTADA durur (x = 0) — sağa sola hiç kaymaz.
+    // Sadece iki hareketi var:
+    //   1) z boyunca yavaşça yaklaşır (arkadan zoom gibi)
+    //   2) çocuklar başını kaldırırken bakışı yukarı kayar
+    // Kamera yüksekliği baş hizasının altında kalmalı, yoksa çocuklar
+    // gökyüzü yerine karanlık yamaca karşı siluet oluyor.
+    keys: [
+      { t: 'start',       pos: [0, 0.48, 5.60], look: [0, 0.80, -0.80] },
+      { t: 'holdGaze',    pos: [0, 0.47, 4.70], look: [0, 0.82, -0.90] },
+      { t: 'lookUpBegin', pos: [0, 0.46, 4.45], look: [0, 0.90, -1.10] },
+      { t: 'lookUpEnd',   pos: [0, 0.45, 4.25], look: [0, 2.05, -2.80] },
+      { t: 'driftEnd',    pos: [0, 0.44, 4.20], look: [0, 2.55, -3.70] },
+    ],
+    handheld: 0.18,   // çok hafif nefes; yatayda kaydırmaz (0 = sabit tripod)
+  },
+
+  // ─── Görüntü işleme ───────────────────────────────────────────────────────
+  post: {
+    bloom:      true,
+    bloomStrength: 0.62,
+    bloomRadius:   0.75,
+    bloomThreshold: 0.16,
+    vignette:   0.58,
+    grain:      0.035,
+    exposure:   1.05,
+  },
+};
+
+/** Zaman çizelgesindeki isimli anı saniyeye çevirir. */
+export const beat = (name) => CONFIG.beats[name];

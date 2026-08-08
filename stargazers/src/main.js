@@ -1,0 +1,235 @@
+/** Sahneyi kurar, döngüyü sürer, arayüzü bağlar. */
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+import { CONFIG } from './config.js';
+import { createSky } from './sky.js';
+import { createMeteors } from './meteors.js';
+import { createTerrain, terrainHeight } from './terrain.js';
+import { createCharacter } from './character.js';
+import { createDirector } from './director.js';
+
+// ─── Renderer ───────────────────────────────────────────────────────────────
+const canvas = document.getElementById('scene');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = CONFIG.post.exposure;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(CONFIG.camera.fov, innerWidth / innerHeight, 0.05, 1400);
+
+// ─── Işıklar ────────────────────────────────────────────────────────────────
+// Ay arkada duruyor: karakterler öne düşen siluetler, kenarları ışık alıyor.
+const moonDir = new THREE.Vector3(...CONFIG.moon.dir).normalize();
+
+const moonLight = new THREE.DirectionalLight(0xbcd2ff, 3.6);
+moonLight.position.copy(moonDir).multiplyScalar(30);
+moonLight.castShadow = true;
+moonLight.shadow.mapSize.set(2048, 2048);
+moonLight.shadow.camera.near = 1;
+moonLight.shadow.camera.far = 60;
+moonLight.shadow.camera.left = -6;
+moonLight.shadow.camera.right = 6;
+moonLight.shadow.camera.top = 6;
+moonLight.shadow.camera.bottom = -6;
+moonLight.shadow.bias = -0.0012;
+scene.add(moonLight);
+
+// gökyüzünden gelen yumuşak dolgu — tamamen siyah gölge kalmasın
+const hemi = new THREE.HemisphereLight(0x4c5c92, 0x080b14, 1.5);
+scene.add(hemi);
+
+// Karakterlerin kenarlarını çizen soğuk kontur ışığı. Kameranın arkasından
+// değil, hafif yandan-arkadan gelir; siluetin çizgisi böyle ortaya çıkıyor.
+const rim = new THREE.DirectionalLight(0x9fc0ff, 1.6);
+rim.position.set(-3.5, 2.2, -3.0);
+scene.add(rim);
+
+// ufuktan gelen çok hafif sıcak dolgu, yüzleri ölü göstermesin
+const warmFill = new THREE.DirectionalLight(0x6a5a7a, 0.35);
+warmFill.position.set(2.5, 0.6, 4);
+scene.add(warmFill);
+
+// ─── Sahne içeriği ──────────────────────────────────────────────────────────
+const sky = createSky(scene);
+const meteors = createMeteors(scene);
+const terrain = createTerrain(scene);
+
+const W = CONFIG.world;
+// GLB yüklemesi asenkron — modüller üst seviye await destekliyor.
+const [boy, girl] = await Promise.all([
+  createCharacter(CONFIG.boy, 'boy'),
+  createCharacter(CONFIG.girl, 'girl'),
+]);
+
+// İkisini de aynı yüksekliğe oturt: arazi gürültüsü yüzünden biri diğerinden
+// alçak kalırsa yan yana oturmuş görünmüyorlar.
+const baseY = (terrainHeight(W.boyX, W.sitZ) + terrainHeight(W.girlX, W.sitZ)) / 2;
+
+function place(ch, x, yawToward) {
+  ch.root.position.set(x, baseY, W.sitZ);
+  ch.root.rotation.y = yawToward;
+  scene.add(ch.root);
+}
+place(boy, W.boyX, -0.13);   // gövdesi kıza doğru azıcık dönük
+place(girl, W.girlX, 0.13);
+
+const director = createDirector(baseY);
+
+// ─── Post-processing ────────────────────────────────────────────────────────
+const VIGNETTE_GRAIN = {
+  uniforms: {
+    tDiffuse: { value: null },
+    uAmount:  { value: CONFIG.post.vignette },
+    uGrain:   { value: CONFIG.post.grain },
+    uTime:    { value: 0 },
+  },
+  vertexShader: `
+    varying vec2 vUv;
+    void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }
+  `,
+  fragmentShader: /* glsl */`
+    precision highp float;
+    varying vec2 vUv;
+    uniform sampler2D tDiffuse;
+    uniform float uAmount, uGrain, uTime;
+    float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+    void main(){
+      vec4 c = texture2D(tDiffuse, vUv);
+      // köşeleri karart
+      vec2 d = vUv - 0.5;
+      float v = 1.0 - dot(d, d) * uAmount * 2.4;
+      c.rgb *= clamp(v, 0.0, 1.0);
+      // Gren aynı zamanda dither görevi görür: gökyüzü gradyanındaki
+      // 8-bit bantlanmayı kırar. vUv yerine piksel koordinatı kullanılmalı,
+      // yoksa ekrana çapraz moiré deseni biniyor.
+      float n = hash(gl_FragCoord.xy + fract(uTime) * 311.0);
+      c.rgb += (n - 0.5) * uGrain;
+      gl_FragColor = c;
+    }
+  `,
+};
+
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+
+let bloomPass = null;
+if (CONFIG.post.bloom) {
+  bloomPass = new UnrealBloomPass(
+    new THREE.Vector2(innerWidth, innerHeight),
+    CONFIG.post.bloomStrength,
+    CONFIG.post.bloomRadius,
+    CONFIG.post.bloomThreshold
+  );
+  composer.addPass(bloomPass);
+}
+const grainPass = new ShaderPass(VIGNETTE_GRAIN);
+composer.addPass(grainPass);
+composer.addPass(new OutputPass());
+
+// ─── Serbest kamera (isteğe bağlı) ──────────────────────────────────────────
+const orbit = new OrbitControls(camera, renderer.domElement);
+orbit.enableDamping = true;
+orbit.dampingFactor = 0.08;
+orbit.target.set(0, 0.8, -1.2);
+orbit.enabled = false;
+
+// ─── Arayüz ─────────────────────────────────────────────────────────────────
+const ui = {
+  play:    document.getElementById('play'),
+  replay:  document.getElementById('replay'),
+  scrub:   document.getElementById('scrub'),
+  free:    document.getElementById('free'),
+  panel:   document.getElementById('panel'),
+};
+
+let sceneTime = 0;
+let playing = true;
+let freeCam = false;
+
+// ?t=8.5 ile belirli bir ana atlayıp durdurur — beat'leri incelemek için
+const params = new URLSearchParams(location.search);
+if (params.has('t')) {
+  sceneTime = parseFloat(params.get('t')) || 0;
+  playing = false;
+}
+
+const setPlaying = (v) => {
+  playing = v;
+  ui.play.textContent = v ? '❚❚' : '▶';
+};
+setPlaying(playing);
+
+const setFreeCam = (v) => {
+  freeCam = v;
+  orbit.enabled = v;
+  ui.free.setAttribute('aria-pressed', String(v));
+  if (v) orbit.target.set(0, 0.8, -1.2);
+};
+
+ui.play.onclick = () => setPlaying(!playing);
+ui.replay.onclick = () => { sceneTime = 0; setPlaying(true); };
+ui.scrub.oninput = (e) => {
+  sceneTime = (+e.target.value / 1000) * director.duration;
+  setPlaying(false);
+};
+ui.free.onclick = () => setFreeCam(!freeCam);
+
+addEventListener('keydown', (e) => {
+  if (e.code === 'Space') { e.preventDefault(); setPlaying(!playing); }
+  if (e.key === 'r' || e.key === 'R') ui.replay.click();
+  if (e.key === 'f' || e.key === 'F') setFreeCam(!freeCam);
+  if (e.key === 'h' || e.key === 'H') ui.panel.classList.toggle('gone');
+});
+
+// ─── Döngü ──────────────────────────────────────────────────────────────────
+const clock = new THREE.Clock();
+let real = 0;
+
+function frame() {
+  const dt = Math.min(clock.getDelta(), 0.05);
+  real += dt;
+
+  if (playing) {
+    sceneTime += dt;
+    if (CONFIG.loop && sceneTime > director.duration) sceneTime = 0;
+  }
+
+  director.updateCharacters(sceneTime, real, boy, girl);
+  // serbest kamerada yönetmen kameraya karışmaz, yoksa ikisi çakışır
+  if (freeCam) orbit.update();
+  else director.updateCamera(sceneTime, real, camera);
+
+  sky.update(real, camera);
+  meteors.update(dt, camera);
+  terrain.update(real);
+  grainPass.uniforms.uTime.value = real;
+
+  ui.scrub.value = String(Math.min(1000, (sceneTime / director.duration) * 1000));
+
+  composer.render();
+  requestAnimationFrame(frame);
+}
+
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+  composer.setSize(innerWidth, innerHeight);
+  if (bloomPass) bloomPass.setSize(innerWidth, innerHeight);
+});
+
+// Konsoldan kurcalamak için: window.SG.scene, window.SG.meteors ...
+window.SG = { THREE, scene, camera, renderer, sky, meteors, terrain, boy, girl, director };
+
+document.getElementById('loading').classList.add('gone');
+frame();
