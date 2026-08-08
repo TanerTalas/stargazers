@@ -28,7 +28,7 @@ export async function createCharacter(palette, type) {
   const bones = {};
   model.traverse((o) => { if (o.isBone) bones[o.name] = o; });
   for (const need of ['head', 'spine']) {
-    if (!bones[need]) throw new Error(`${palette.model}: '${need}' kemiği yok`);
+    if (!bones[need]) throw new Error(`${palette.model}: bone '${need}' not found`);
   }
 
   // ── gece paleti: modeller renksiz geliyor, koyu siluete boyuyoruz ────────
