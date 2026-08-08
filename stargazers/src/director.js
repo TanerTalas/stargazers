@@ -107,7 +107,7 @@ export function createDirector(baseY = 0) {
 
   // oğlan sağına (kıza) bakar → dir -1 ; kız soluna bakar → dir +1
   const boyGaze = gazeTracks(-1);
-  const girlGaze = gazeTracks(+1, 1.2);
+  const girlGaze = gazeTracks(+1, CONFIG.girlDelay);
 
   const _pos = new THREE.Vector3();
   const _look = new THREE.Vector3();

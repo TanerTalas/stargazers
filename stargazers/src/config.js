@@ -20,13 +20,14 @@ export const CONFIG = {
   // Sahne bu anahtar anlar arasında yumuşak geçiş yapar.
   beats: {
     start:        0.0,   // ufka bakarak otururlar
-    boyTurns:     3.2,   // oğlan başını kıza çevirir
-    girlTurns:    4.4,   // kız da ona döner
-    holdGaze:     7.0,   // bir süre birbirlerine bakarlar
-    lookUpBegin:  8.6,   // başlar çapraz yukarı kalkmaya başlar
-    lookUpEnd:   14.5,   // gökyüzüne bakıyorlar
-    driftEnd:    24.0,   // yavaş sürüklenme, sahne burada durur
+    boyTurns:     3.0,   // oğlan başını kıza çevirir
+    girlTurns:    4.0,   // kız da ona döner (director'da +girlDelay)
+    holdGaze:     6.4,   // bir süre birbirlerine bakarlar
+    lookUpBegin:  7.4,   // duraklama biter, başlar kalkmaya başlar
+    lookUpEnd:   11.6,   // gökyüzüne bakıyorlar (~4 sn süren asıl hareket)
+    driftEnd:    14.5,   // kısa kapanış, sahne burada durur
   },
+  girlDelay:      1.0,   // kız oğlandan bu kadar sonra döner
   loop: false,           // true yaparsan sahne başa sarar
 
   // ─── Gökyüzü ──────────────────────────────────────────────────────────────
@@ -173,7 +174,7 @@ export const CONFIG = {
       // Yaklaşma mesafesi bilinçli olarak kısa: easeInOut'un tepe hızı
       // ortalamanın 3 katı, uzun tutarsan yumuşak bir kaydırma yerine
       // itiş gibi hissediliyor.
-      { t: 'start',       pos: [0, 0.48, 5.35], look: [0, 0.80, -0.80] },
+      { t: 'start',       pos: [0, 0.48, 5.26], look: [0, 0.80, -0.80] },
       { t: 'holdGaze',    pos: [0, 0.46, 4.45], look: [0, 0.84, -0.95] },
       { t: 'lookUpBegin', pos: [0, 0.46, 4.45], look: [0, 0.84, -0.95] },
       { t: 'lookUpEnd',   pos: [0, 0.45, 4.25], look: [0, 2.05, -2.80] },
