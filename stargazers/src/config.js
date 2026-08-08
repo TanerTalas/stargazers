@@ -162,10 +162,20 @@ export const CONFIG = {
     //   2) çocuklar başını kaldırırken bakışı yukarı kayar
     // Kamera yüksekliği baş hizasının altında kalmalı, yoksa çocuklar
     // gökyüzü yerine karanlık yamaca karşı siluet oluyor.
+    // holdGaze ve lookUpBegin anahtarları BİLEREK aynı: o aralık tam bir
+    // duraklama. Aralarına farklı bir değer koyarsan, kamera holdGaze'de
+    // sıfır hıza inip 1.6 saniyelik kısa bir segmentte yeniden hızlanıyor
+    // ve asıl yaklaşmadan bile hızlı, göze batan bir itiş oluşuyor.
+    //
+    // Yaklaşma start → holdGaze arasında tamamlanır, sonra yalnızca
+    // bakış yukarı kayar.
     keys: [
-      { t: 'start',       pos: [0, 0.48, 5.60], look: [0, 0.80, -0.80] },
-      { t: 'holdGaze',    pos: [0, 0.47, 4.70], look: [0, 0.82, -0.90] },
-      { t: 'lookUpBegin', pos: [0, 0.46, 4.45], look: [0, 0.90, -1.10] },
+      // Yaklaşma mesafesi bilinçli olarak kısa: easeInOut'un tepe hızı
+      // ortalamanın 3 katı, uzun tutarsan yumuşak bir kaydırma yerine
+      // itiş gibi hissediliyor.
+      { t: 'start',       pos: [0, 0.48, 5.35], look: [0, 0.80, -0.80] },
+      { t: 'holdGaze',    pos: [0, 0.46, 4.45], look: [0, 0.84, -0.95] },
+      { t: 'lookUpBegin', pos: [0, 0.46, 4.45], look: [0, 0.84, -0.95] },
       { t: 'lookUpEnd',   pos: [0, 0.45, 4.25], look: [0, 2.05, -2.80] },
       { t: 'driftEnd',    pos: [0, 0.44, 4.20], look: [0, 2.55, -3.70] },
     ],
