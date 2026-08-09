@@ -80,3 +80,7 @@ zorunlu tutulur.
 **Karakterler** Meshy'den geliyor ve iskeletsizdiler; `tools/` altındaki
 betiklerle 14 kemiklik iskelet eklendi. Sahne yalnızca `head` ve `spine`
 kemiklerini döndürüyor.
+
+## Lisans
+
+MIT — ayrıntı için [`LICENSE`](LICENSE).
