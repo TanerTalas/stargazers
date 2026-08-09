@@ -79,5 +79,4 @@ zorunlu tutulur.
 
 **Karakterler** Meshy'den geliyor ve iskeletsizdiler; `tools/` altındaki
 betiklerle 14 kemiklik iskelet eklendi. Sahne yalnızca `head` ve `spine`
-kemiklerini döndürüyor. Ayrıntılar ve dikkat edilmesi gerekenler için
-üst dizindeki `CLAUDE.md`'ye bak.
+kemiklerini döndürüyor.
