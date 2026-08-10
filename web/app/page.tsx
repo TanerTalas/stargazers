@@ -12,6 +12,21 @@ import { GitHubIcon, LinkedInIcon, MailIcon } from '@/components/icons';
 import { SITE } from '@/lib/site';
 
 /** Adım kartlarının üstündeki küçük görseller. */
+
+/**
+ * Hesap sayfasındaki "+ Create an animation" kutusunun küçük bir kopyası —
+ * kullanıcı oraya vardığında tıpatıp aynısını görsün diye.
+ */
+function StepArtStart() {
+  return (
+    <div className="grid h-28 place-items-center rounded-[11px] border border-accent/15 bg-accent/[.07] p-[18px]">
+      <div className="flex w-full items-center justify-center gap-2 rounded-[10px] border border-dashed border-accent/30 bg-accent/[.06] py-4 text-[11px] leading-none font-light text-accent-soft">
+        <span className="text-[15px] leading-none">+</span> Create an animation
+      </div>
+    </div>
+  );
+}
+
 function StepArtWrite() {
   return (
     <div className="grid h-28 place-items-center rounded-[11px] border border-accent/15 bg-accent/[.07] p-[18px]">
@@ -20,27 +35,6 @@ function StepArtWrite() {
         <div className="h-[7px] w-[54%] rounded bg-text/[.18]" />
         <div className="h-[7px] w-[32%] rounded bg-accent/45" />
       </div>
-    </div>
-  );
-}
-
-function StepArtWatch() {
-  return (
-    <div className="grid h-28 place-items-center gap-3.5 rounded-[11px] border border-accent/15 bg-accent/[.07]">
-      <div className="grid h-[46px] w-[46px] place-items-center rounded-full border border-accent/50">
-        <span
-          className="ml-1 block h-0 w-0"
-          style={{
-            borderLeft: '11px solid var(--color-accent)',
-            borderTop: '7px solid transparent',
-            borderBottom: '7px solid transparent',
-          }}
-        />
-      </div>
-      <div
-        className="h-[3px] w-[64%] rounded-[3px]"
-        style={{ background: 'linear-gradient(90deg,#8fb4ff 42%,rgba(255,255,255,.14) 42%)' }}
-      />
     </div>
   );
 }
@@ -60,22 +54,33 @@ function StepArtShare() {
   );
 }
 
+/**
+ * Üç adım, kullanıcının gerçekten yaptığı sırayla: başlat, yaz, paylaş.
+ *
+ * Önizleme eskiden ayrı bir adımdı ama adım değil, bir özellik — akışı
+ * anlatan listeye girince "izlemek zorunda mıyım?" hissi veriyordu. Şimdi
+ * ikinci adımın gövdesinde bir cümle olarak duruyor.
+ *
+ * İlk adım hesap açmayı açıkça söylüyor: `+` düğmesi hesap sayfasında ve
+ * giriş istiyor; kartta gizlersek ilk tıklamada beklenmedik bir kayıt
+ * ekranı çıkıyor.
+ */
 const STEPS = [
   {
     label: 'STEP ONE',
-    title: 'Write your message',
-    body: 'A line, a paragraph, a name. Add a signature if you want one.',
-    art: <StepArtWrite />,
+    title: 'Start a new one',
+    body: 'Sign up, then press + on your account page. It takes a minute.',
+    art: <StepArtStart />,
   },
   {
     label: 'STEP TWO',
-    title: 'Watch it back',
-    body: 'Play the whole thing in place and scrub to any moment.',
-    art: <StepArtWatch />,
+    title: 'Write your message',
+    body: 'A line, a paragraph, a name. Add a signature if you want one, and play it back before you commit.',
+    art: <StepArtWrite />,
   },
   {
     label: 'STEP THREE',
-    title: 'Send the link',
+    title: 'Share the link',
     body: 'One link, nothing to install. It opens straight into the sky.',
     art: <StepArtShare />,
   },
