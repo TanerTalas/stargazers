@@ -16,12 +16,16 @@ import { DEFAULT_MSG } from './site';
 /**
  * Yazı, sahne bitmeden BU KADAR SANİYE ÖNCE belirmeye başlar.
  *
- * Sahne 14.5 sn; çocuklar 11.6'da gökyüzüne bakmayı bitiriyor. Yazının
- * sahnenin tam bitişini beklemesi araya ölü bir boşluk koyuyordu. 3 sn
- * öne alınca yazı, kamera son yavaşlamasını yaparken giriyor ve iki
- * hareket birbirine bağlanıyor.
+ * Sahne 14.5 sn; çocuklar 7.4'te başlarını kaldırmaya başlayıp 11.6'da
+ * gökyüzüne bakmayı bitiriyor. Yazının sahnenin tam bitişini beklemesi
+ * araya ölü bir boşluk koyuyordu.
+ *
+ * 6 sn ile yazı, çocuklar HENÜZ başını kaldırırken (8.5. saniye) süzülmeye
+ * başlıyor; kelimeler ise onlar gökyüzüne yerleşirken (~11.8) geliyor.
+ * Panelin açılışı kamera hareketiyle örtüşüyor, yazı da tam hareketin
+ * bittiği yerde okunur hâle geliyor.
  */
-export const LEAD = 3;
+export const LEAD = 6;
 
 /** Yazının belirmeye başladığı an (sahne saatinde). */
 export const textStart = (sceneDuration: number) => Math.max(0, sceneDuration - LEAD);
