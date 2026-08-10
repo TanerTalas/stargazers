@@ -32,6 +32,9 @@ yarn-error.log*
 
 # env files (can opt-in for committing if needed)
 .env*
+# Şablon repoda dursun: hangi değişkenlerin gerektiğini o anlatıyor.
+# İçinde gerçek bir değer YOK.
+!.env.example
 
 # vercel
 .vercel
