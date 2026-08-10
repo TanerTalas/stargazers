@@ -82,6 +82,63 @@ export function totalDuration(msgs: string[], sceneDuration: number): number {
   return textStart(sceneDuration) + RISE + textPlan(msgs).hold + FALL;
 }
 
+// ─── Animasyon gecikmeleri ──────────────────────────────────────────────────
+// Aşağıdaki zamanların hepsi TEK BİR BAŞLANGICA göre: yazının belirmeye
+// başladığı an (`textStart`). Tarayıcının animasyon motoruna verilecek
+// `delay` / `duration` değerleri bunlar; sahnenin saatiyle hizalamayı
+// SceneStage tek bir `phase` değeriyle yapıyor.
+
+/** Bir kelimenin belirmesi ne kadar sürer. */
+export const WORD_REVEAL = 0.95;
+/** İki kelime arasındaki gecikme. */
+export const WORD_STAGGER = 0.2;
+/** Blok başladıktan sonra ilk kelimeye kadar geçen süre. */
+export const WORD_LEAD_IN = 0.7;
+/** Bir bloğun sönmesi ne kadar sürer. */
+export const BLOCK_FADE = 1.0;
+/** İmzanın belirmesi ne kadar sürer. */
+export const SIG_FADE = 1.0;
+
+export type Timed = { delay: number; duration: number };
+
+export type RevealSchedule = {
+  /** Panelin süzülerek belirmesi. */
+  panel: Timed;
+  /** Blok başına: kelimelerin ve (varsa) sönmenin zamanlaması. */
+  blocks: { words: Timed[]; fadeOut: Timed | null }[];
+  signature: Timed;
+};
+
+/**
+ * `textPlan`'ı doğrudan animasyon gecikmelerine çevirir.
+ *
+ * Sayılar eskiden her karede elle hesaplanan formüllerin birebir aynısı;
+ * tek fark blok sönmesinin artık her kelimeye ayrı ayrı çarpılmak yerine
+ * bloğun kabına ait tek bir animasyon olması.
+ */
+export function revealSchedule(msgs: string[]): RevealSchedule {
+  const { plan, sigStart } = textPlan(msgs);
+  const list = msgs.length ? msgs : [''];
+
+  return {
+    panel: { delay: 0, duration: RISE },
+
+    blocks: plan.map((step, bi) => ({
+      words: words(list[bi]).map((_, j) => ({
+        delay: RISE + step.start + WORD_LEAD_IN + j * WORD_STAGGER,
+        duration: WORD_REVEAL,
+      })),
+      // Son blok sönmez, ekranda kalır; aradakiler bir sonrakine yer açar.
+      fadeOut:
+        bi === plan.length - 1
+          ? null
+          : { delay: RISE + step.start + step.reveal + 1.6, duration: BLOCK_FADE },
+    })),
+
+    signature: { delay: RISE + sigStart, duration: SIG_FADE },
+  };
+}
+
 export const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
 /** 0..1 arası yumuşak S eğrisi. */
 export const smooth = (x: number) => {

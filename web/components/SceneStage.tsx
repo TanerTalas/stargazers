@@ -13,10 +13,24 @@
  *   sahne → sayfa : { type: 'ready' | 'time', t, duration, playing }
  *   sayfa → sahne : { cmd: 'play' | 'pause' | 'seek' | 'restart' }
  *
- * Yazı animasyonu React state'i ÜZERİNDEN GEÇMEZ: her karede yüzlerce
- * kelimenin opacity'si değişiyor, bunu render döngüsüne bağlarsak sahneyle
- * birlikte saniyede 60 kez yeniden çizim yapmak gerekir. Onun yerine rAF
- * içinde doğrudan DOM'a yazılıyor.
+ * ── Yazı neden böyle sürülüyor ───────────────────────────────────────────
+ *
+ * Yazı animasyonu React state'inden geçmez, ama artık her karede JS ile de
+ * çizilmez. İki ayrı katman var:
+ *
+ *  1. **Yerel saat.** Sahne kendi zamanını dışarıya saniyede yalnızca 20 kez
+ *     yolluyor (main.js'teki 0.05 sn eşiği), oysa ekran 60 Hz. Doğrudan o
+ *     değerle çizince iki karede bir hiçbir şey değişmiyor, üçüncüde
+ *     zıplıyordu — yazı basamaklı akıyordu. Artık saati burada kendimiz
+ *     ilerletiyoruz; sahneden geleni yalnızca sapmayı düzeltmek için
+ *     kullanıyoruz.
+ *  2. **Animasyonlar tarayıcının motorunda.** Hangi kelimenin ne zaman ne
+ *     yapacağı bir kez tanımlanıp Web Animations API'ye veriliyor
+ *     (lib/reveal.ts). Kare başına JS kalmıyor; WebGL sahnesi ana iş
+ *     parçacığını tıkasa bile yazı kendi çizelgesinde akıyor.
+ *
+ * Buradaki rAF döngüsünün tek işi kalıyor: saati ilerletmek, animasyonların
+ * sahneden kaymadığından emin olmak ve `onFrame` ile scrub bar'ı beslemek.
  */
 import {
   useCallback,
@@ -27,16 +41,8 @@ import {
   type RefObject,
 } from 'react';
 import { SCENE_SRC } from '@/lib/site';
-import {
-  DEFAULT_DURATION,
-  RISE,
-  clamp01,
-  smooth,
-  textPlan,
-  textStart,
-  totalDuration,
-  words,
-} from '@/lib/timing';
+import { buildReveal, type RevealMetrics } from '@/lib/reveal';
+import { DEFAULT_DURATION, textStart, totalDuration, words } from '@/lib/timing';
 
 export type SceneStageHandle = {
   play: () => void;
@@ -93,44 +99,22 @@ const METRICS: Record<Size, {
   },
 };
 
-/** Son yazılan değeri elemanın üstünde tutar — aynı değeri tekrar yazmamak için. */
-type PaintedSpan = HTMLElement & { _sg?: number };
+/**
+ * Sahnenin saati ile animasyonların arasındaki izin verilen sapma (ms).
+ * Bunu aşınca hepsi yeniden hizalanır; altında kaldıkça hiç dokunulmaz ve
+ * animasyonlar tarayıcının motorunda kesintisiz akar.
+ */
+const RESYNC_MS = 50;
 
 /**
- * Bir kelimenin o andaki hâlini yazar.
- *
- * İki şeye dikkat, ikisi de yazının takılmasına yol açıyordu:
- *
- *  - **Değişmeyen değer yeniden yazılmaz.** Ekrandaki kelimelerin çoğu her
- *    an ya tamamen görünmez ya tamamen net; yalnızca 4-5 tanesi geçiş
- *    hâlinde. Hepsine her karede stil atamak, tarayıcıyı boşuna yeniden
- *    boyamaya zorluyordu.
- *  - **Kelime netleşince filtre TAMAMEN kaldırılır.** `blur(0px)` bırakmak
- *    filtreyi kapatmıyor: eleman filtre katmanı olmayı sürdürüyor ve her
- *    karede yeniden rasterize ediliyor. Yazı sayısı arttıkça bunun bedeli
- *    doğrudan kare süresine biniyor.
+ * Sahnenin saatinden bu kadar büyük bir fark, akış değil ATLAMA demektir
+ * (scrub, restart ya da sahnenin geç yüklenmesi). Yumuşak düzeltmek yerine
+ * doğrudan oraya zıplanır.
  */
-function paintWord(el: PaintedSpan, o: number, lift: number, blur: number) {
-  // Binde bire yuvarla: değer oturduğunda yazma tamamen durur.
-  const key = Math.round(o * 1000);
-  if (el._sg === key) return;
-  el._sg = key;
+const SNAP_S = 0.25;
 
-  el.style.opacity = (o * 0.92).toFixed(3);
-
-  // Uçlarda dönüşüm ve filtre TAMAMEN kaldırılır. Net kelimede blur(0px)
-  // bırakmak filtreyi kapatmıyor; görünmez kelimede de blur zaten
-  // görünmüyor ama bedeli ödeniyor. Böylece her an yalnızca geçiş
-  // hâlindeki 4-5 kelime filtre taşıyor.
-  if (o <= 0 || o >= 1) {
-    el.style.transform = '';
-    el.style.filter = '';
-    return;
-  }
-
-  el.style.transform = `translateY(${((1 - o) * lift).toFixed(2)}px)`;
-  el.style.filter = `blur(${((1 - o) * blur).toFixed(2)}px)`;
-}
+/** Sapma her karede bu oranda kapatılır — gözle görülmeyen bir hizalama. */
+const CATCHUP = 0.1;
 
 export function SceneStage({
   msgs,
@@ -156,10 +140,18 @@ export function SceneStage({
   const msgRef = useRef<HTMLDivElement>(null);
   const sigRef = useRef<HTMLDivElement>(null);
 
-  /** Sahnenin saati. Sahne kendi ilerletir, biz yalnızca dinleriz. */
+  /**
+   * Yerel saat. Sahnenin saatinin bir KOPYASI değil, kendi başına ilerleyen
+   * bir saat: her karede `performance.now()` farkı kadar artıyor. Sahneden
+   * gelen değer yalnızca sapmayı düzeltiyor (bkz. `onMessage`).
+   */
   const t = useRef(0);
   const duration = useRef(DEFAULT_DURATION);
   const playing = useRef(true);
+
+  /** Tarayıcıya devredilmiş kelime/blok/imza animasyonları. */
+  const anims = useRef<Animation[]>([]);
+
   // rAF döngüsü bir kez kurulur; içindeki closure eski msgs'i görmesin diye
   // güncel değerler ref üstünden okunur. Yazma işi render'da değil, her
   // render'dan SONRA çalışan bir effect'te: render sırasında ref'e yazmak
@@ -169,6 +161,49 @@ export function SceneStage({
   useEffect(() => {
     live.current = { msgs, m, onFrame };
   });
+
+  /**
+   * Animasyonları saatin gösterdiği ana getirir.
+   *
+   * Oynarken hepsi ortak bir `startTime` ile kilitlenir; sapma eşiği
+   * aşılmadıkça hiç dokunulmaz, yani kareler boyunca tek bir DOM yazması
+   * bile olmaz. Duraklatılmışken `currentTime` doğrudan sürülür — scrub
+   * çubuğu böyle çalışıyor.
+   */
+  const syncAnimations = useCallback(() => {
+    const list = anims.current;
+    if (!list.length) return;
+
+    // Yazının kendi saati: yazının belirmeye başladığı ana göre konum.
+    // Negatif olabilir — yazı henüz başlamamış demektir.
+    const phase = (t.current - textStart(duration.current)) * 1000;
+
+    if (!playing.current) {
+      for (const a of list) {
+        if (a.playState !== 'paused') a.pause();
+        a.currentTime = phase;
+      }
+      return;
+    }
+
+    const timelineNow = Number(document.timeline.currentTime ?? 0);
+    const wantedStart = timelineNow - phase;
+    const reference = list[0];
+
+    // Duraklatılmış bir animasyonun `startTime`'ı null; önce oynatmak
+    // gerekiyor. Ama bitmiş bir animasyonda `play()` başa sarıyor, o yüzden
+    // devam ettirdiğimiz kareyi KOŞULSUZ hizalıyoruz — yoksa geç bir andan
+    // devam edince kelimeler bir an baştan oynuyor.
+    const resumed = reference.playState === 'paused';
+    if (resumed) {
+      for (const a of list) a.play();
+    }
+
+    const currentStart = reference.startTime == null ? null : Number(reference.startTime);
+    if (resumed || currentStart == null || Math.abs(currentStart - wantedStart) > RESYNC_MS) {
+      for (const a of list) a.startTime = wantedStart;
+    }
+  }, []);
 
   const send = useCallback((cmd: string, extra?: Record<string, unknown>) => {
     frameRef.current?.contentWindow?.postMessage({ sg: 1, cmd, ...extra }, '*');
@@ -186,17 +221,20 @@ export function SceneStage({
         send('pause');
       },
       seek: (to: number) => {
+        // Saati hemen taşı: arayüz sahnenin yankısını beklemeden tepki versin.
         t.current = Math.max(0, to);
+        syncAnimations();
         send('seek', { t: t.current });
       },
       restart: () => {
         t.current = 0;
         playing.current = true;
+        syncAnimations();
         send('restart');
       },
       total: () => totalDuration(live.current.msgs, duration.current),
     }),
-    [send],
+    [send, syncAnimations],
   );
 
   // ── sahneden gelen haberler ───────────────────────────────────────────────
@@ -207,67 +245,78 @@ export function SceneStage({
       if (d.type === 'ready') duration.current = d.duration || DEFAULT_DURATION;
       if (d.type === 'time') {
         duration.current = d.duration || duration.current;
-        t.current = d.t;
         playing.current = !!d.playing;
+
+        // Sahnenin saati saniyede 20 kez geliyor; onu doğrudan kullanmak
+        // yazıyı basamaklı akıtıyordu. Bunun yerine yerel saati ona doğru
+        // çekiyoruz: küçük fark yumuşakça kapanır, büyük fark (atlama,
+        // yeniden başlatma, sahnenin geç yüklenmesi) doğrudan uygulanır.
+        const drift = d.t - t.current;
+        t.current += Math.abs(drift) > SNAP_S ? drift : drift * CATCHUP;
       }
     };
     addEventListener('message', onMessage);
     return () => removeEventListener('message', onMessage);
   }, []);
 
-  // ── yazının kareye kare sürülmesi ─────────────────────────────────────────
+  // ── animasyonların kurulması ──────────────────────────────────────────────
+  // Metin değişince (Create ekranında her tuşta) baştan kurulur: kelime
+  // sayısı ve dolayısıyla bütün gecikmeler değişiyor. Animasyon sayısı
+  // küçük olduğu için maliyeti önemsiz.
+  //
+  // Diziyi doğrudan bağımlılık yapamayız: her render'da yeni bir dizi gelip
+  // animasyonlar boş yere yeniden kurulurdu. NUL ayırıcı bir mesajın içinde
+  // geçemeyeceği için anahtar geri dönüştürülebilir.
+  const msgsKey = msgs.join('\u0000');
+  useEffect(() => {
+    const panel = panelRef.current;
+    const text = textRef.current;
+    const holder = msgRef.current;
+    const signature = sigRef.current;
+    if (!panel || !text || !holder || !signature) return;
+
+    const metrics: RevealMetrics = { lift: m.lift, wordLift: m.wordLift, wordBlur: m.wordBlur };
+    anims.current = buildReveal(
+      { panel, text, blocks: Array.from(holder.children) as HTMLElement[], signature },
+      msgsKey.split('\u0000'),
+      metrics,
+    );
+
+    // Kurulur kurulmaz doğru ana getir, yoksa bir kare baştan oynayıp
+    // geri sıçrıyor.
+    syncAnimations();
+
+    return () => {
+      for (const a of anims.current) a.cancel();
+      anims.current = [];
+    };
+  }, [msgsKey, m, syncAnimations]);
+
+  // ── saatin ilerletilmesi ──────────────────────────────────────────────────
+  // Kelimelere artık burada dokunulmuyor; döngünün işi saati ilerletmek,
+  // animasyonların kaymadığından emin olmak ve scrub bar'ı beslemek.
   useEffect(() => {
     let raf = 0;
+    let last = performance.now();
 
-    const tick = () => {
+    const tick = (now: number) => {
       raf = requestAnimationFrame(tick);
-      const { msgs: list, m: metrics, onFrame: report } = live.current;
-      const panel = panelRef.current;
 
-      const total = totalDuration(list, duration.current);
-      report?.(t.current, total, playing.current);
-      if (!panel) return;
+      // Sekme arka plana alınıp geri gelince aradaki bütün süre tek karede
+      // gelir; sınırlamazsak sahne bir anda ileri sıçrıyor.
+      const dt = Math.min((now - last) / 1000, 0.1);
+      last = now;
+      if (playing.current) t.current += dt;
 
-      // Yazının belirmeye başladığı an — sahnenin bitişinden LEAD kadar önce.
-      const begin = textStart(duration.current);
-      const appear = smooth((t.current - begin) / RISE);
+      const { msgs: list, onFrame: report } = live.current;
+      report?.(t.current, totalDuration(list, duration.current), playing.current);
 
-      panel.style.transform = `translateY(${((1 - appear) * metrics.lift).toFixed(3)}px)`;
-      if (textRef.current) textRef.current.style.opacity = appear.toFixed(3);
-
-      const holder = msgRef.current;
-      if (!holder) return;
-
-      // Yazı saati ana saatten türer; duraklatma ve ileri sarma yazıyı da
-      // birlikte götürsün diye.
-      const tt = Math.max(0, t.current - (begin + RISE));
-      const { plan, sigStart } = textPlan(list);
-      const blocks = holder.children;
-
-      for (let bi = 0; bi < blocks.length; bi++) {
-        const step = plan[bi];
-        if (!step) continue;
-        const local = tt - step.start;
-        // Son blok sönmez, ekranda kalır; aradakiler bir sonrakine yer açar.
-        const out =
-          bi === blocks.length - 1 ? 0 : clamp01((local - (step.reveal + 1.6)) / 1.0);
-
-        const spans = blocks[bi].children as HTMLCollectionOf<HTMLElement>;
-        for (let j = 0; j < spans.length; j++) {
-          // Kelimeler 0.2 sn arayla, her biri 0.95 sn'de netleşir.
-          const o = clamp01((local - (0.7 + j * 0.2)) / 0.95) * (1 - out);
-          paintWord(spans[j], o, metrics.wordLift, metrics.wordBlur);
-        }
-      }
-
-      if (sigRef.current) {
-        sigRef.current.style.opacity = clamp01((tt - sigStart) / 1.0).toFixed(3);
-      }
+      syncAnimations();
     };
 
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, []);
+  }, [syncAnimations]);
 
   const signature = sig.trim() ? `— ${sig.trim()}` : '';
 
