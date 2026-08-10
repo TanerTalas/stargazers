@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stargazers</title>
+<style>
+  :root {
+    --panel: rgba(12, 14, 22, 0.72);
+    --border: rgba(255, 255, 255, 0.10);
+    --text: #dfe4ee;
+    --muted: #8b93a6;
+    --accent: #8fb4ff;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #05060f; }
+  body { font: 13px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--text); }
+  canvas { display: block; width: 100%; height: 100%; }
+
+  .gone { opacity: 0 !important; pointer-events: none !important; }
+
+  /* ── kontrol paneli ──────────────────────────────────────────────────────
+     Sol altta: ortada dursa finaldeki kadrajda çocukların üstünü kapatıyor.
+     Intro boyunca gizli (.hidden), bitince beliriyor. Kart ile küçültme oku
+     ayrı kutular; böylece kapalıyken geriye yalnızca küçük ok kalıyor. */
+  #panel {
+    position: fixed; left: 20px; bottom: 20px; z-index: 10;
+    display: flex; flex-direction: column; align-items: flex-start; gap: 8px;
+    transition: opacity .8s ease;
+  }
+  #panel.hidden { opacity: 0; pointer-events: none; }
+
+  #panelBody {
+    display: flex; flex-direction: column; gap: 6px;
+    background: var(--panel); backdrop-filter: blur(14px);
+    border: 1px solid var(--border); border-radius: 12px;
+    padding: 8px; box-shadow: 0 10px 40px rgba(0,0,0,.5);
+    max-height: 220px; overflow: hidden;
+    transition: max-height .3s ease, opacity .25s ease,
+                padding .3s ease, transform .3s ease;
+  }
+  #panel.collapsed #panelBody {
+    max-height: 0; padding-top: 0; padding-bottom: 0;
+    border-width: 0; opacity: 0; transform: translateY(6px);
+  }
+
+  #panelBody button {
+    appearance: none; text-align: left; white-space: nowrap;
+    padding: 8px 14px; border-radius: 8px; cursor: pointer;
+    background: rgba(143,180,255,.10); color: var(--text);
+    border: 1px solid rgba(143,180,255,.20);
+    font: 13px/1 system-ui, -apple-system, "Segoe UI", sans-serif;
+    letter-spacing: .2px; transition: background .18s ease, color .18s ease;
+  }
+  #panelBody button:hover { background: rgba(143,180,255,.22); }
+  #panelBody button[aria-pressed="true"] {
+    background: var(--accent); color: #0f1115; border-color: var(--accent);
+  }
+
+  /* küçültme oku — kapalıyken sahnede kalan tek şey */
+  #collapse {
+    width: 32px; height: 26px; padding: 0; cursor: pointer;
+    display: grid; place-items: center;
+    background: var(--panel); backdrop-filter: blur(14px);
+    border: 1px solid var(--border); border-radius: 9px;
+    color: var(--muted); box-shadow: 0 8px 24px rgba(0,0,0,.45);
+  }
+  #collapse:hover { color: var(--text); }
+  #collapse span { display: block; font-size: 9px; transition: transform .3s ease; }
+  #panel:not(.collapsed) #collapse span { transform: rotate(180deg); }
+
+  /* ── imza ── */
+  #sign {
+    position: fixed; right: 18px; bottom: 16px; z-index: 10;
+    font-size: 11px; letter-spacing: .6px; color: rgba(223,228,238,.38);
+    user-select: none; pointer-events: none; transition: opacity .8s ease;
+  }
+  #sign.hidden { opacity: 0; }
+
+  /* ── yükleniyor ── */
+  #loading {
+    position: fixed; inset: 0; z-index: 40; display: grid; place-items: center;
+    background: #05060f; color: var(--muted); transition: opacity .8s ease;
+  }
+  .spinner {
+    width: 30px; height: 30px; border: 2px solid rgba(255,255,255,.12);
+    border-top-color: var(--accent); border-radius: 50%;
+    animation: spin .9s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  @media (max-width: 760px) {
+    #panel { left: 12px; bottom: 12px; gap: 6px; }
+    #panelBody button { padding: 9px 12px; }
+    #sign { right: 12px; bottom: 10px; font-size: 10px; }
+  }
+</style>
+</head>
+<body>
+
+<canvas id="scene"></canvas>
+
+<div id="panel" class="hidden">
+  <div id="panelBody">
+    <button id="play">Pause</button>
+    <button id="replay">Restart</button>
+    <button id="free" aria-pressed="false">Free camera</button>
+  </div>
+  <button id="collapse" aria-label="Toggle panel"><span>▲</span></button>
+</div>
+
+<div id="sign" class="hidden">made by Taner Talas</div>
+
+<div id="loading"><div class="spinner"></div></div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://unpkg.com/three@0.169.0/build/three.module.js",
+    "three/addons/": "https://unpkg.com/three@0.169.0/examples/jsm/"
+  }
+}
+</script>
+<script type="module" src="./src/main.js"></script>
+
+</body>
+</html>
