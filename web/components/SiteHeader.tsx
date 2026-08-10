@@ -14,15 +14,15 @@ import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useSession } from '@/lib/hooks';
 import { signOut } from '@/lib/store';
-import { ArrowLeftIcon, ProfileGlyph } from './icons';
+import { ArrowLeftIcon, LogoMark, ProfileGlyph } from './icons';
 
 export function Logo() {
   return (
     <Link href="/" className="flex items-center gap-2.5 transition-opacity hover:opacity-70">
-      <span
-        className="h-2 w-2 rounded-full bg-accent"
-        style={{ boxShadow: '0 0 14px 3px rgba(143,180,255,.5)' }}
-      />
+      {/* Eskiden burada mavi bir nokta vardı; işaretin kendisi geldi.
+          Hafif parıltı o noktadan kalan tek şey — koyu zeminde logonun
+          düz bir çıkartma gibi durmasını engelliyor. */}
+      <LogoMark size={22} className="drop-shadow-[0_0_7px_rgba(143,180,255,0.4)]" />
       <span className="font-serif text-[22px] leading-none tracking-[.6px] text-text">Stargazers</span>
     </Link>
   );

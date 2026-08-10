@@ -5,6 +5,40 @@
 
 type IconProps = { size?: number; className?: string };
 
+/**
+ * Sitenin logosu — favicon'daki işaretin aynısı (`app/icon.svg`).
+ *
+ * Favicon'da işaretin altında siyah yuvarlak bir zemin var; header'ın
+ * zemini zaten koyu olduğu için burada yalnızca işaret kullanılıyor.
+ *
+ * Renkler paletten geliyor: büyük yıldız başlık rengi, küçüğü vurgu rengi.
+ * Favicon'daki sabit değerlerin (#eef2fb, #8fb4ff) karşılığı zaten bunlar,
+ * yani tema bir gün değişirse logo da onunla birlikte değişsin.
+ */
+export function LogoMark({ size = 22, className }: IconProps) {
+  return (
+    <svg
+      viewBox="0 0 48 48"
+      width={size}
+      height={size}
+      fill="none"
+      aria-hidden="true"
+      className={className}
+      style={{ display: 'block' }}
+    >
+      <path
+        d="M24 3c1.6 12.6 7.8 18.8 20.4 21-12.6 2.2-18.8 8.4-20.4 21-1.6-12.6-7.8-18.8-20.4-21C15.8 21.8 22 15.6 24 3Z"
+        fill="var(--color-title)"
+      />
+      <path
+        d="M39.5 6.5c.5 3.9 2.4 5.8 6.3 6.5-3.9.7-5.8 2.6-6.3 6.5-.5-3.9-2.4-5.8-6.3-6.5 3.9-.7 5.8-2.6 6.3-6.5Z"
+        fill="var(--color-accent)"
+        opacity=".85"
+      />
+    </svg>
+  );
+}
+
 const stroke = {
   fill: 'none',
   stroke: 'currentColor',
