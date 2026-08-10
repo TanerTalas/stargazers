@@ -1,6 +1,7 @@
 # ── Yalnızca yapay zekâ asistanlarını ilgilendiren dosyalar ────────────────
 # Proje koduna dahil değiller, repoya girmezler.
 CLAUDE.md
+AGENTS.md
 .claude/
 .cursor/
 .cursorrules
@@ -32,3 +33,4 @@ desktop.ini
 *.log
 tmp/
 dist/
+claudedocs
