@@ -61,9 +61,13 @@ export const CONFIG = {
     bandTilt:    0.62,   // samanyolu kuşağının eğimi (radyan)
   },
 
+  // Ay artık gökyüzünde GÖRÜNMÜYOR (enabled: false) — ama bu bloğu silme:
+  // `dir` sahnenin ana ışığının yönü (main.js). Karakterlerin arkasını
+  // aydınlatıp siluetlerini çizen tek şey o; kaldırırsan sahne düzleşir.
+  // Yani ay görünmez oldu, ışığı kaldı.
   moon: {
-    enabled:  true,
-    dir:      [-0.34, 0.46, -0.82],  // gökyüzündeki yönü (ışık da buradan gelir)
+    enabled:  false,
+    dir:      [-0.34, 0.46, -0.82],  // ışığın geldiği yön (ay çizilmese de geçerli)
     distance: 300,
     size:     11,
     glow:     46,
