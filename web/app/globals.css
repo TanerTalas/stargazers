@@ -1,0 +1,256 @@
+@import "tailwindcss";
+
+/* ─────────────────────────────────────────────────────────────────────────
+   Palet — hepsi prototipteki .dc.html dosyalarından birebir alındı.
+   Sahnenin kendi paletiyle aynı: gece mavisi zemin, soğuk açık mavi vurgu.
+   ───────────────────────────────────────────────────────────────────────── */
+@theme {
+  /* zemin */
+  --color-night: #05060f; /* sayfa zemini, sahnenin zenith rengi */
+  --color-bar: #080a14; /* header ve footer */
+  --color-ink: #0a0d18; /* vurgu rengi üstündeki yazı */
+
+  /* metin */
+  --color-text: #dfe4ee; /* gövde metni */
+  --color-title: #eef2fb; /* başlıklar */
+  --color-title-hi: #f0f3fa; /* yalnızca hero başlığı */
+  --color-muted: #8b93a6; /* ikincil metin */
+  --color-muted-2: #9aa3b8; /* paragraflar */
+  --color-faint: #5f6779; /* ipucu satırları */
+
+  /* vurgu */
+  --color-accent: #8fb4ff;
+  --color-accent-hi: #b9d0ff; /* link hover */
+  --color-accent-btn: #a9c6ff; /* dolu buton hover */
+  --color-accent-soft: #9fbcf0;
+
+  /* uyarı / silme */
+  --color-warn: #e8a0a8;
+  --color-danger: #c79aa5;
+  --color-danger-hi: #f4c6ce;
+
+  --font-sans: var(--font-work-sans), system-ui, sans-serif;
+  --font-serif: var(--font-cormorant), Georgia, serif;
+}
+
+/* Tekrar eden yüzeyler. Tailwind sınıfıyla yazmak mümkün ama bu değerler
+   (özellikle kart gradyanı ve gölgesi) her ekranda birebir aynı; tek yerde
+   dursunlar ki bir daha ayarlanırsa hepsi birden değişsin. */
+@layer components {
+  /* kart: How it works kartları, hesap satırları, iletişim formu */
+  .sg-card {
+    border: 1px solid rgb(143 180 255 / 0.13);
+    background: linear-gradient(180deg, rgb(26 33 58 / 0.6), rgb(15 19 36 / 0.55));
+    box-shadow: 0 18px 50px rgb(2 4 10 / 0.5);
+  }
+
+  /* tıklanabilir kart — iletişim satırları. Kartın kendisinden bir tık daha
+     sönük başlar, üstüne gelince açılır. */
+  .sg-card-link {
+    border: 1px solid rgb(143 180 255 / 0.13);
+    background: linear-gradient(180deg, rgb(26 33 58 / 0.55), rgb(15 19 36 / 0.5));
+    transition: background 0.2s ease, border-color 0.2s ease;
+  }
+  .sg-card-link:hover {
+    background: linear-gradient(180deg, rgb(36 45 76 / 0.68), rgb(22 28 50 / 0.62));
+    border-color: rgb(143 180 255 / 0.36);
+  }
+
+  /* metin girişi */
+  .sg-input {
+    width: 100%;
+    background: rgb(255 255 255 / 0.045);
+    border: 1px solid rgb(180 203 255 / 0.16);
+    border-radius: 10px;
+    padding: 13px 15px;
+    color: var(--color-text);
+    font-weight: 300;
+    font-size: 14px;
+    line-height: 1.4;
+    outline: none;
+    transition: border-color 0.2s ease, background 0.2s ease;
+  }
+  .sg-input:hover {
+    border-color: rgb(180 203 255 / 0.3);
+  }
+  .sg-input:focus {
+    border-color: rgb(143 180 255 / 0.55);
+    background: rgb(255 255 255 / 0.08);
+  }
+  .sg-input::placeholder {
+    color: rgb(200 212 236 / 0.45);
+  }
+
+  /* dolu buton — sayfadaki birincil eylem */
+  .sg-btn {
+    border-radius: 999px;
+    background: var(--color-accent);
+    border: 1px solid var(--color-accent);
+    color: var(--color-ink);
+    font-weight: 500;
+    letter-spacing: 0.6px;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background 0.2s ease, box-shadow 0.25s ease;
+  }
+  .sg-btn:hover {
+    background: var(--color-accent-btn);
+    box-shadow: 0 6px 20px rgb(143 180 255 / 0.26);
+  }
+
+  /* içi boş buton — ikincil eylem */
+  .sg-btn-ghost {
+    border-radius: 999px;
+    background: rgb(255 255 255 / 0.04);
+    border: 1px solid rgb(180 203 255 / 0.15);
+    color: var(--color-title);
+    letter-spacing: 0.6px;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background 0.2s ease, border-color 0.2s ease;
+  }
+  .sg-btn-ghost:hover {
+    background: rgb(255 255 255 / 0.1);
+    border-color: rgb(143 180 255 / 0.4);
+  }
+
+  /* kesikli çerçeveli "ekle" kutusu */
+  .sg-add {
+    background: rgb(143 180 255 / 0.06);
+    border: 1px dashed rgb(143 180 255 / 0.26);
+    color: var(--color-accent-soft);
+    cursor: pointer;
+    transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+  }
+  .sg-add:hover {
+    background: rgb(143 180 255 / 0.2);
+    border-color: rgb(143 180 255 / 0.6);
+    color: var(--color-title);
+  }
+
+  /* ince ayırıcı çizgi — bölüm araları, header/footer kenarı */
+  .sg-hairline {
+    border-color: rgb(255 255 255 / 0.06);
+  }
+
+  /* Hero'daki tek büyük buton. Gradyan yavaşça geziniyor; üstüne gelince
+     hızlanıyor — sayfadaki tek "canlı" öğe bu, gerisi durgun kalsın. */
+  .sg-cta {
+    border-radius: 999px;
+    padding: 18px 38px;
+    background: linear-gradient(100deg, #8fb4ff, #c9b6ff, #8fb4ff, #7ee0d3, #8fb4ff);
+    background-size: 200% 100%;
+    animation: sg-cta 9s linear infinite;
+    border: 1px solid rgb(255 255 255 / 0.28);
+    color: var(--color-ink);
+    font-weight: 500;
+    font-size: 15px;
+    line-height: 1;
+    letter-spacing: 0.6px;
+    cursor: pointer;
+    white-space: nowrap;
+    box-shadow: 0 0 34px rgb(143 180 255 / 0.28);
+    transition: box-shadow 0.3s ease, border-color 0.25s ease;
+  }
+  .sg-cta:hover {
+    animation-duration: 2.6s;
+    border-color: #eaf1ff;
+    box-shadow: 0 0 52px rgb(143 180 255 / 0.5), inset 0 0 0 1px rgb(255 255 255 / 0.4);
+  }
+}
+
+/* Bunlar @layer base içinde OLMAK ZORUNDA. Katmansız yazılan bir kural,
+   katmanlı olan her şeyi — Tailwind'in utility'lerini de — geçer. `a`
+   kuralı katmansız kaldığında `text-ink` gibi sınıflar bağlantılarda hiç
+   uygulanmıyor; seçili Legal sekmesinin yazısı zeminiyle aynı renge
+   düşüp görünmez oluyordu. */
+@layer base {
+  * {
+    box-sizing: border-box;
+  }
+
+  html,
+  body {
+    margin: 0;
+    background: var(--color-night);
+    color: var(--color-text);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  a {
+    color: var(--color-accent);
+    text-decoration: none;
+  }
+  a:hover {
+    color: var(--color-accent-hi);
+  }
+
+  input,
+  textarea,
+  button {
+    font-family: inherit;
+  }
+}
+
+/* ── Animasyonlar ───────────────────────────────────────────────────────── */
+@keyframes sg-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes sg-rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+/* arka plandaki ay parıltısının çok yavaş nefes alması */
+@keyframes sg-moon {
+  0%,
+  100% {
+    opacity: 0.78;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.045);
+  }
+}
+@keyframes sg-twinkle {
+  0%,
+  100% {
+    opacity: 0.18;
+    transform: scale(0.72);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+/* hero butonundaki gezinen gradyan */
+@keyframes sg-cta {
+  0% {
+    background-position: 0% 50%;
+  }
+  100% {
+    background-position: 200% 50%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+}
