@@ -60,9 +60,15 @@ export function SmoothScroll({ children }: { children: ReactNode }) {
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
     const lenis = new Lenis({
-      // Sitenin genel temposu sakin; scroll da öyle olsun ama ağır
-      // hissettirmesin. duration büyüdükçe parmağın altında sürükleniyor.
-      duration: 1.1,
+      // Scroll'un ağırlığı buradan ayarlanıyor: hedefe oturması ne kadar
+      // sürüyor. Büyüdükçe daha çok süzülüyor, küçüldükçe native scroll'a
+      // yaklaşıyor. 1.1 hızlı geliyordu.
+      //
+      // Bunu büyütmek MESAFEYİ değiştirmiyor, yalnızca oturma süresini —
+      // tekerleğin bir tıkında gidilen yol için `wheelMultiplier` var
+      // (varsayılan 1). Onu düşürmek "ağır" yerine "hantal" hissettiriyor,
+      // o yüzden ona dokunulmadı.
+      duration: 1.6,
       // Sonu yavaşlayan üstel eğri — Lenis'in kendi önerdiği varsayılan.
       easing: (t: number) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
       smoothWheel: true,
