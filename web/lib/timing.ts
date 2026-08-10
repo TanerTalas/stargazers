@@ -13,7 +13,20 @@
  */
 import { DEFAULT_MSG } from './site';
 
-/** Sahne bittikten sonra yazının belirmeye başlamasına kadar geçen süre. */
+/**
+ * Yazı, sahne bitmeden BU KADAR SANİYE ÖNCE belirmeye başlar.
+ *
+ * Sahne 14.5 sn; çocuklar 11.6'da gökyüzüne bakmayı bitiriyor. Yazının
+ * sahnenin tam bitişini beklemesi araya ölü bir boşluk koyuyordu. 3 sn
+ * öne alınca yazı, kamera son yavaşlamasını yaparken giriyor ve iki
+ * hareket birbirine bağlanıyor.
+ */
+export const LEAD = 3;
+
+/** Yazının belirmeye başladığı an (sahne saatinde). */
+export const textStart = (sceneDuration: number) => Math.max(0, sceneDuration - LEAD);
+
+/** Yazının tamamen görünür hâle gelmesi bu kadar sürer. */
 export const RISE = 2.6;
 /** Yazı gittikten sonraki kapanış payı. */
 export const FALL = 2.2;
@@ -66,7 +79,7 @@ export function textPlan(msgs: string[]): TextPlan {
 
 /** Sahne + yazı + kapanış: scrub bar'ın uçtan uca gösterdiği süre. */
 export function totalDuration(msgs: string[], sceneDuration: number): number {
-  return sceneDuration + RISE + textPlan(msgs).hold + FALL;
+  return textStart(sceneDuration) + RISE + textPlan(msgs).hold + FALL;
 }
 
 export const clamp01 = (x: number) => Math.min(1, Math.max(0, x));

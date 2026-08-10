@@ -27,7 +27,16 @@ import {
   type RefObject,
 } from 'react';
 import { SCENE_SRC } from '@/lib/site';
-import { DEFAULT_DURATION, RISE, clamp01, smooth, textPlan, totalDuration, words } from '@/lib/timing';
+import {
+  DEFAULT_DURATION,
+  RISE,
+  clamp01,
+  smooth,
+  textPlan,
+  textStart,
+  totalDuration,
+  words,
+} from '@/lib/timing';
 
 export type SceneStageHandle = {
   play: () => void;
@@ -83,6 +92,45 @@ const METRICS: Record<Size, {
     wordBlur: 3,
   },
 };
+
+/** Son yazılan değeri elemanın üstünde tutar — aynı değeri tekrar yazmamak için. */
+type PaintedSpan = HTMLElement & { _sg?: number };
+
+/**
+ * Bir kelimenin o andaki hâlini yazar.
+ *
+ * İki şeye dikkat, ikisi de yazının takılmasına yol açıyordu:
+ *
+ *  - **Değişmeyen değer yeniden yazılmaz.** Ekrandaki kelimelerin çoğu her
+ *    an ya tamamen görünmez ya tamamen net; yalnızca 4-5 tanesi geçiş
+ *    hâlinde. Hepsine her karede stil atamak, tarayıcıyı boşuna yeniden
+ *    boyamaya zorluyordu.
+ *  - **Kelime netleşince filtre TAMAMEN kaldırılır.** `blur(0px)` bırakmak
+ *    filtreyi kapatmıyor: eleman filtre katmanı olmayı sürdürüyor ve her
+ *    karede yeniden rasterize ediliyor. Yazı sayısı arttıkça bunun bedeli
+ *    doğrudan kare süresine biniyor.
+ */
+function paintWord(el: PaintedSpan, o: number, lift: number, blur: number) {
+  // Binde bire yuvarla: değer oturduğunda yazma tamamen durur.
+  const key = Math.round(o * 1000);
+  if (el._sg === key) return;
+  el._sg = key;
+
+  el.style.opacity = (o * 0.92).toFixed(3);
+
+  // Uçlarda dönüşüm ve filtre TAMAMEN kaldırılır. Net kelimede blur(0px)
+  // bırakmak filtreyi kapatmıyor; görünmez kelimede de blur zaten
+  // görünmüyor ama bedeli ödeniyor. Böylece her an yalnızca geçiş
+  // hâlindeki 4-5 kelime filtre taşıyor.
+  if (o <= 0 || o >= 1) {
+    el.style.transform = '';
+    el.style.filter = '';
+    return;
+  }
+
+  el.style.transform = `translateY(${((1 - o) * lift).toFixed(2)}px)`;
+  el.style.filter = `blur(${((1 - o) * blur).toFixed(2)}px)`;
+}
 
 export function SceneStage({
   msgs,
@@ -180,9 +228,9 @@ export function SceneStage({
       report?.(t.current, total, playing.current);
       if (!panel) return;
 
-      // Sahne bitişi ile yazının belirmesi arasındaki geçiş.
-      const appear =
-        t.current < duration.current ? 0 : smooth((t.current - duration.current) / RISE);
+      // Yazının belirmeye başladığı an — sahnenin bitişinden LEAD kadar önce.
+      const begin = textStart(duration.current);
+      const appear = smooth((t.current - begin) / RISE);
 
       panel.style.transform = `translateY(${((1 - appear) * metrics.lift).toFixed(3)}px)`;
       if (textRef.current) textRef.current.style.opacity = appear.toFixed(3);
@@ -192,7 +240,7 @@ export function SceneStage({
 
       // Yazı saati ana saatten türer; duraklatma ve ileri sarma yazıyı da
       // birlikte götürsün diye.
-      const tt = Math.max(0, t.current - (duration.current + RISE));
+      const tt = Math.max(0, t.current - (begin + RISE));
       const { plan, sigStart } = textPlan(list);
       const blocks = holder.children;
 
@@ -208,10 +256,7 @@ export function SceneStage({
         for (let j = 0; j < spans.length; j++) {
           // Kelimeler 0.2 sn arayla, her biri 0.95 sn'de netleşir.
           const o = clamp01((local - (0.7 + j * 0.2)) / 0.95) * (1 - out);
-          const s = spans[j].style;
-          s.opacity = (o * 0.92).toFixed(3);
-          s.transform = `translateY(${((1 - o) * metrics.wordLift).toFixed(2)}px)`;
-          s.filter = `blur(${((1 - o) * metrics.wordBlur).toFixed(2)}px)`;
+          paintWord(spans[j], o, metrics.wordLift, metrics.wordBlur);
         }
       }
 
