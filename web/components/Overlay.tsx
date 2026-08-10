@@ -5,6 +5,7 @@
  * Zemine tıklamak da Escape de kapatır — ikisi de beklenen davranış.
  */
 import { useEffect, type ReactNode } from 'react';
+import { useScrollLock } from './SmoothScroll';
 
 export function Overlay({
   onClose,
@@ -17,17 +18,25 @@ export function Overlay({
   padding?: string;
   labelledBy?: string;
 }) {
+  const scroll = useScrollLock();
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
     addEventListener('keydown', onKey);
+
     // Arkadaki sayfa kaymasın; overlay kapanınca eski haline döner.
+    // Lenis açıkken ayrıca onu da durdurmak gerekiyor: kendi hedefini
+    // tuttuğu için `overflow: hidden` tek başına tekerleği susturmuyor.
     const prev = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
+    scroll?.stop();
+
     return () => {
       removeEventListener('keydown', onKey);
       document.body.style.overflow = prev;
+      scroll?.start();
     };
-  }, [onClose]);
+  }, [onClose, scroll]);
 
   return (
     <div

@@ -191,6 +191,27 @@
   button {
     font-family: inherit;
   }
+
+  /* ── Lenis (yumuşatılmış scroll) ────────────────────────────────────────
+     Sınıfları Lenis kendisi `html` üstüne koyuyor. Burada asıl iş gören
+     `lenis-stopped`: overlay açılınca ekleniyor ve sayfayı kilitliyor.
+     Diğer ikisi Lenis'in önerdiği korumalar — `height: 100%` ya da
+     `scroll-behavior: smooth` eklenirse Lenis'le kavga etmesinler diye.
+     (`lenis-smooth` yalnızca kaydırma sürerken var oluyor.)
+
+     `iframe { pointer-events: none }` kuralını BİLEREK almıyoruz: Lenis'in
+     hazır stil dosyasında var ama sahnenin fareyle baş takibini öldürüyor.
+     Sahne iframe'lerinin üstünde kaydırılacak bir şey zaten yok. */
+  html.lenis,
+  html.lenis body {
+    height: auto;
+  }
+  .lenis.lenis-smooth {
+    scroll-behavior: auto !important;
+  }
+  .lenis.lenis-stopped {
+    overflow: hidden;
+  }
 }
 
 /* ── Animasyonlar ───────────────────────────────────────────────────────── */
