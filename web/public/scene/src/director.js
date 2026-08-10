@@ -9,7 +9,7 @@
  */
 import * as THREE from 'three';
 import { CONFIG, beat } from './config.js';
-import { track, easeInOut, easeOut, noise2, clamp } from './util.js';
+import { track, smoothTrack, easeInOut, easeOut, noise2, clamp } from './util.js';
 
 const B = CONFIG.beats;
 
@@ -47,15 +47,16 @@ function gazeTracks(dir, delay = 0) {
       { t: B.driftEnd,     v: dir * 0.04 },
     ], easeInOut),
 
-    // yukarı bakış: uzun ve yavaş, duraklamadan tek hamlede
-    pitch: track([
+    // Yukarı bakış: uzun ve yavaş, duraklamadan tek hamlede. Kamerayla
+    // aynı sebeple smoothTrack — lookUpEnd bir ara anahtar, orada durmamalı.
+    pitch: smoothTrack([
       { t: B.start,        v: -0.11 },
       { t: turn,           v: -0.03 },
       { t: B.holdGaze,     v: -0.02 },
       { t: B.lookUpBegin,  v: -0.02 },
       { t: B.lookUpEnd,    v: 0.70 },
       { t: B.driftEnd,     v: 0.79 },
-    ], easeInOut),
+    ]),
 
     // birbirlerine bakarken hafif baş eğimi, yukarı bakarken düzelir
     roll: track([
@@ -67,13 +68,13 @@ function gazeTracks(dir, delay = 0) {
       { t: B.driftEnd,     v: -dir * 0.02 },
     ], easeOut),
 
-    // yukarı bakınca gövde geriye yaslanır
-    lean: track([
+    // Yukarı bakınca gövde geriye yaslanır — kafayla birlikte, tek hamlede.
+    lean: smoothTrack([
       { t: B.start,        v: -0.05 },
       { t: B.lookUpBegin,  v: -0.05 },
       { t: B.lookUpEnd,    v: 0.12 },
       { t: B.driftEnd,     v: 0.14 },
-    ], easeInOut),
+    ]),
 
     // Birbirlerine doğru yana yaslanma. Arkadan bakıldığında dönüşü
     // ele veren en güçlü ipucu bu — kafa dönüşü siluette kaybolurken
@@ -102,8 +103,11 @@ export function createDirector(baseY = 0) {
     pos: [k.pos[0], k.pos[1] + baseY, k.pos[2]],
     look: [k.look[0], k.look[1] + baseY, k.look[2]],
   }));
-  const camPos = track(keys.map((k) => ({ t: k.t, v: k.pos })), easeInOut);
-  const camLook = track(keys.map((k) => ({ t: k.t, v: k.look })), easeInOut);
+  // smoothTrack: yukarı dönüş iki segmente bölündüğü için `track` ile
+  // kamera lookUpEnd'de tam durup yeniden kalkıyordu. Bu eğri ara
+  // anahtarlarda hızı kesmez, holdGaze'deki duraklamayı ise korur.
+  const camPos = smoothTrack(keys.map((k) => ({ t: k.t, v: k.pos })));
+  const camLook = smoothTrack(keys.map((k) => ({ t: k.t, v: k.look })));
 
   // oğlan sağına (kıza) bakar → dir -1 ; kız soluna bakar → dir +1
   const boyGaze = gazeTracks(-1);

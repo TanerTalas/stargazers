@@ -185,10 +185,16 @@ export const CONFIG = {
     //
     // Yaklaşma start → holdGaze arasında tamamlanır, sonra yalnızca
     // bakış yukarı kayar.
+    //
+    // Bu anahtarlar smoothTrack ile sürülüyor (director.js): ara
+    // anahtarlarda hız kesilmez, yalnızca değeri aynı bırakılan
+    // aralıklar (holdGaze → lookUpBegin) düz durur. lookUpEnd yukarı
+    // dönüşün ORTASINDA bir anahtar — orada durmamalı, sadece hareketin
+    // hızını biçimlendiriyor.
     keys: [
-      // Yaklaşma mesafesi bilinçli olarak kısa: easeInOut'un tepe hızı
-      // ortalamanın 3 katı, uzun tutarsan yumuşak bir kaydırma yerine
-      // itiş gibi hissediliyor.
+      // Yaklaşma mesafesi bilinçli olarak kısa: eğrinin tepe hızı
+      // ortalamanın çok üstünde, uzun tutarsan yumuşak bir kaydırma
+      // yerine itiş gibi hissediliyor.
       { t: 'start',       pos: [0, 0.48, 5.26], look: [0, 0.80, -0.80] },
       { t: 'holdGaze',    pos: [0, 0.46, 4.45], look: [0, 0.84, -0.95] },
       { t: 'lookUpBegin', pos: [0, 0.46, 4.45], look: [0, 0.84, -0.95] },
