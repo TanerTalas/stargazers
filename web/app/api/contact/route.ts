@@ -9,6 +9,7 @@
  * atlatılabilir; bu uca doğrudan istek atılabiliyor.
  */
 import { NextResponse } from 'next/server';
+import { clientIp, rateLimit, tooManyRequests } from '@/lib/rate-limit';
 
 const LIMITS = { name: 80, email: 160, message: 2000 };
 
@@ -22,6 +23,13 @@ function clean(value: unknown, max: number): string | null {
 }
 
 export async function POST(request: Request) {
+  // Kimse buradan toplu mesaj yollayamasın. Gerçek bir kişi on dakikada
+  // üç kereden fazla yazmaz.
+  const limit = rateLimit(`contact:${clientIp(request)}`, 3, 10 * 60_000);
+  if (!limit.ok) {
+    return tooManyRequests(limit.retryAfter, 'Too many messages. Please try again later.');
+  }
+
   let body: Payload;
   try {
     body = await request.json();

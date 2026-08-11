@@ -74,6 +74,72 @@ function AnimationRow({ anim, onDelete }: { anim: Animation; onDelete: () => voi
   );
 }
 
+/**
+ * Silme onayı.
+ *
+ * Silmek geri alınamıyor ve asıl bedeli kullanıcının kendi hesabında
+ * değil, linki paylaştığı kişide: o link bir daha açılmıyor. Metin bunu
+ * açıkça söylüyor, çünkü "emin misin?" tek başına neyin kaybolduğunu
+ * anlatmıyor.
+ */
+function ConfirmDeleteOverlay({
+  anim,
+  busy,
+  onCancel,
+  onConfirm,
+}: {
+  anim: Animation;
+  busy: boolean;
+  onCancel: () => void;
+  onConfirm: () => void;
+}) {
+  return (
+    <Overlay onClose={onCancel} labelledBy="confirm-delete-title">
+      <div
+        className="relative w-[min(440px,100%)] rounded-[18px] border border-white/10 bg-ink px-8 pt-9 pb-8"
+        style={{ boxShadow: '0 40px 120px rgba(0,0,0,.7)', animation: 'sg-rise .35s ease' }}
+      >
+        <h2
+          id="confirm-delete-title"
+          className="m-0 font-serif text-[26px] leading-tight font-light text-title"
+        >
+          Delete this animation?
+        </h2>
+
+        <p className="mt-3 mb-0 text-sm leading-relaxed font-light text-muted">
+          The link stops working for everyone you sent it to, and the words go with it. This cannot
+          be undone.
+        </p>
+
+        <p
+          className="mt-4 mb-0 rounded-[10px] border border-white/[.08] bg-white/[.03] px-3.5 py-3 font-serif text-[15px] leading-normal font-light text-muted-2"
+          style={{ textWrap: 'pretty' }}
+        >
+          {summarize(anim)}
+        </p>
+
+        <div className="mt-6 flex flex-wrap justify-end gap-2.5">
+          <button
+            type="button"
+            onClick={onCancel}
+            className="sg-btn-ghost px-5 py-2.5 text-[13px] leading-none"
+          >
+            Keep it
+          </button>
+          <button
+            type="button"
+            onClick={onConfirm}
+            disabled={busy}
+            className="cursor-pointer rounded-full border border-[rgb(224_140_158/.45)] bg-[rgb(224_140_158/.14)] px-5 py-2.5 text-[13px] leading-none tracking-[.6px] whitespace-nowrap text-danger-hi transition-colors hover:border-[rgb(224_140_158/.7)] hover:bg-[rgb(224_140_158/.26)] disabled:cursor-default disabled:opacity-60"
+          >
+            {busy ? 'Deleting…' : 'Delete'}
+          </button>
+        </div>
+      </div>
+    </Overlay>
+  );
+}
+
 function NewLinkOverlay({ slug, onClose }: { slug: string; onClose: () => void }) {
   const { copied, copy } = useCopy();
   const url = shareUrl(slug);
@@ -129,6 +195,9 @@ export function AccountClient({ createdSlug }: { createdSlug: string | null }) {
   const { user, ready } = useRequireUser();
   const { anims, ready: animsReady } = useAnimations();
   const [newSlug, setNewSlug] = useState(createdSlug);
+  /** Silinmek üzere onay bekleyen animasyon. */
+  const [pendingDelete, setPendingDelete] = useState<Animation | null>(null);
+  const [deleting, setDeleting] = useState(false);
   const router = useRouter();
 
   // Adres çubuğundaki `?created=` yalnızca bir kez işe yarıyor; overlay
@@ -170,7 +239,7 @@ export function AccountClient({ createdSlug }: { createdSlug: string | null }) {
 
           <div className="mt-[18px] flex w-full flex-col gap-3">
             {anims.map((a) => (
-              <AnimationRow key={a.id} anim={a} onDelete={() => deleteAnimation(a.id)} />
+              <AnimationRow key={a.id} anim={a} onDelete={() => setPendingDelete(a)} />
             ))}
 
             {/* Liste okunmadan "+" göstermek, iki animasyonu olan birine bir
@@ -194,6 +263,25 @@ export function AccountClient({ createdSlug }: { createdSlug: string | null }) {
       </main>
 
       {newSlug && <NewLinkOverlay slug={newSlug} onClose={() => setNewSlug(null)} />}
+
+      {pendingDelete && (
+        <ConfirmDeleteOverlay
+          anim={pendingDelete}
+          busy={deleting}
+          onCancel={() => setPendingDelete(null)}
+          onConfirm={async () => {
+            setDeleting(true);
+            try {
+              await deleteAnimation(pendingDelete.id);
+              setPendingDelete(null);
+            } finally {
+              // Silme başarısız olursa overlay açık kalıyor ki kullanıcı
+              // tekrar deneyebilsin; düğme yeniden tıklanabilir olmalı.
+              setDeleting(false);
+            }
+          }}
+        />
+      )}
     </>
   );
 }

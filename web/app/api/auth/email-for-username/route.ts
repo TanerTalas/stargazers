@@ -17,8 +17,17 @@
  */
 import { NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase/server';
+import { clientIp, rateLimit, tooManyRequests } from '@/lib/rate-limit';
 
 export async function POST(request: Request) {
+  // Bu uç bir kullanıcı adının kayıtlı olup olmadığını doğruluyor; sınır
+  // olmadan kullanıcı adı listesi çıkarılabilirdi. Giriş yaparken bir kişi
+  // dakikada birkaç deneme yapar, fazlası betiktir.
+  const limit = rateLimit(`username-lookup:${clientIp(request)}`, 8, 60_000);
+  if (!limit.ok) {
+    return tooManyRequests(limit.retryAfter, 'Too many attempts. Please try again in a minute.');
+  }
+
   let username: unknown;
   try {
     ({ username } = await request.json());

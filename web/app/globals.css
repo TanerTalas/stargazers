@@ -67,7 +67,9 @@
     font-weight: 300;
     font-size: 14px;
     line-height: 1.4;
-    outline: none;
+    /* `outline: none` YOK: klavyeyle gezen kullanıcının nerede olduğunu
+       görmesi gerekiyor. Odak halkası base katmanında :focus-visible ile
+       tanımlı; aşağıdaki kenarlık değişimi onun üstüne biniyor. */
     transition: border-color 0.2s ease, background 0.2s ease;
   }
   .sg-input:hover {
@@ -190,6 +192,20 @@
   textarea,
   button {
     font-family: inherit;
+  }
+
+  /* ── Klavye odağı ───────────────────────────────────────────────────────
+     `:focus-visible`, `:focus` değil: fareyle tıklayanda halka çıkmıyor,
+     yalnızca klavyeyle gezende çıkıyor. Bu olmadan Tab'la dolaşan biri
+     nerede olduğunu göremiyordu — düğmelerin ve bağlantıların hiçbirinde
+     odak göstergesi yoktu.
+
+     Halka elemanın kendi köşe yarıçapını izliyor, ayrıca bir şey yazmaya
+     gerek yok — yazarsak hap biçimli düğmeler odaklanınca köşeli
+     görünüyor. */
+  :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
   }
 
   /* ── Lenis (yumuşatılmış scroll) ────────────────────────────────────────
