@@ -16,12 +16,34 @@
  */
 import { NextResponse, type NextRequest } from 'next/server';
 import { createServerClient } from '@supabase/ssr';
+import { appCsp } from './lib/csp';
 
 /** Giriş isteyen rotalar. */
 const PROTECTED = ['/account', '/create'];
 
+/**
+ * İsteğe özel nonce.
+ *
+ * Next, gelen istekteki CSP başlığında bir nonce görürse kendi ürettiği
+ * satır içi script'leri o jetonla imzalıyor. Bu yüzden nonce'u hem
+ * isteğe (Next okusun diye) hem de cevaba (tarayıcı uygulasın diye)
+ * koyuyoruz.
+ */
+function makeNonce(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  return btoa(String.fromCharCode(...bytes));
+}
+
 export async function proxy(request: NextRequest) {
-  let response = NextResponse.next({ request });
+  const nonce = makeNonce();
+  const csp = appCsp(nonce);
+
+  const headers = new Headers(request.headers);
+  headers.set('x-nonce', nonce);
+  headers.set('content-security-policy', csp);
+
+  let response = NextResponse.next({ request: { headers } });
+  response.headers.set('content-security-policy', csp);
 
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -31,7 +53,10 @@ export async function proxy(request: NextRequest) {
         getAll: () => request.cookies.getAll(),
         setAll: (list) => {
           list.forEach(({ name, value }) => request.cookies.set(name, value));
-          response = NextResponse.next({ request });
+          // Cevap baştan kuruluyor; nonce'lu başlıkları ve CSP'yi tekrar
+          // koymak şart, yoksa oturum tazelenen isteklerde CSP kayboluyor.
+          response = NextResponse.next({ request: { headers } });
+          response.headers.set('content-security-policy', csp);
           list.forEach(({ name, value, options }) => response.cookies.set(name, value, options));
         },
       },
@@ -47,19 +72,22 @@ export async function proxy(request: NextRequest) {
 
   const { pathname } = request.nextUrl;
 
-  if (!user && PROTECTED.some((p) => pathname.startsWith(p))) {
+  const redirectTo = (to: string) => {
     const url = request.nextUrl.clone();
-    url.pathname = '/sign-in';
+    url.pathname = to;
     url.search = '';
-    return NextResponse.redirect(url);
+    const res = NextResponse.redirect(url);
+    res.headers.set('content-security-policy', csp);
+    return res;
+  };
+
+  if (!user && PROTECTED.some((p) => pathname.startsWith(p))) {
+    return redirectTo('/sign-in');
   }
 
   // Giriş yapmışken giriş ekranında işi yok.
   if (user && pathname === '/sign-in') {
-    const url = request.nextUrl.clone();
-    url.pathname = '/account';
-    url.search = '';
-    return NextResponse.redirect(url);
+    return redirectTo('/account');
   }
 
   return response;

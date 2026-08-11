@@ -51,6 +51,22 @@ export const viewport: Viewport = {
   colorScheme: 'dark',
 };
 
+/**
+ * Bütün sayfalar istek anında render ediliyor.
+ *
+ * Sebebi CSP: `proxy.ts` her isteğe özel bir nonce üretiyor ve Next satır
+ * içi script'lerini onunla imzalıyor. Build sırasında üretilen bir HTML'in
+ * içindeki nonce ise o isteğin nonce'uyla eşleşemez — statik kalan
+ * sayfalarda hiçbir script çalışmıyordu. Sayfa sunucu HTML'iyle
+ * göründüğü için sorun gözle fark edilmiyor, yalnızca üretim
+ * derlemesinde ortaya çıkıyor (geliştirmede her sayfa zaten dinamik).
+ *
+ * Bedeli bu site için önemsiz: sayfalar küçük ve asıl ağırlık olan sahne
+ * dosyaları `public/` altından statik servis edilmeye devam ediyor.
+ * Karşılığında `script-src`'te `'unsafe-inline'` yok.
+ */
+export const dynamic = 'force-dynamic';
+
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" className={`${cormorant.variable} ${workSans.variable}`}>
