@@ -1,37 +1,65 @@
 'use client';
 
-/** Veri katmanını React'e bağlayan küçük kancalar. */
-import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
+/**
+ * Veri katmanını React'e bağlayan küçük kancalar.
+ *
+ * Okumalar artık ağdan geliyor (eskiden localStorage'dan senkron
+ * okunuyordu), o yüzden hepsi "yükleniyor" durumunu taşıyor. Ekranların
+ * gördüğü sözleşme aynı kaldı — `{ user, ready }` ve `{ anims, ready }` —
+ * böylece Account, Create ve header'a dokunmak gerekmedi.
+ */
+import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import type { Animation, User } from './store';
-import { getAnimations, getUser, subscribe } from './store';
+import { listAnimations, getUser, subscribe } from './store';
 
 /**
- * İstemcide mi çalışıyoruz?
+ * O anki kullanıcı.
  *
- * Sunucu HTML'i her zaman "giriş yapılmamış" halini üretiyor. Oturumu bu
- * bayrak olmadan çizersek sunucu ve istemci çıktısı uyuşmaz (hydration
- * hatası), ya da bir an yanlış hâli gösterip düzeltiriz. Header bu yüzden
- * `ready` olana kadar iki taraftan hiçbirini göstermiyor.
+ * `ready` ilk okuma bitene kadar false. Sunucu HTML'i her zaman "giriş
+ * yapılmamış" halini üretiyor; oturumu ready olmadan çizersek sunucu ve
+ * istemci çıktısı uyuşmuyor. Header bu yüzden ready olana kadar iki
+ * taraftan hiçbirini göstermiyor.
  */
-function useMounted(): boolean {
-  return useSyncExternalStore(
-    subscribe,
-    () => true,
-    () => false,
-  );
-}
-
-/** O anki kullanıcı. */
 export function useSession(): { user: User | null; ready: boolean } {
-  const user = useSyncExternalStore(subscribe, getUser, () => null);
-  return { user, ready: useMounted() };
+  const [state, setState] = useState<{ user: User | null; ready: boolean }>({
+    user: null,
+    ready: false,
+  });
+
+  useEffect(() => {
+    let alive = true;
+
+    const load = () => {
+      getUser()
+        .then((user) => {
+          if (alive) setState({ user, ready: true });
+        })
+        .catch(() => {
+          if (alive) setState({ user: null, ready: true });
+        });
+    };
+
+    load();
+    const unsubscribe = subscribe(load);
+
+    return () => {
+      // Bileşen gittikten sonra dönen cevap state'e yazmasın.
+      alive = false;
+      unsubscribe();
+    };
+  }, []);
+
+  return state;
 }
 
 /**
- * Giriş zorunlu sayfalar (Account, Create) için: oturum yoksa giriş
- * ekranına yollar. Supabase gelince bu iş middleware'e taşınacak ve
- * korumalı sayfa hiç render edilmeden sunucuda yönlendirilecek.
+ * Giriş zorunlu sayfalar için son çare.
+ *
+ * Asıl koruma middleware'de: giriş yapmamış biri /account ve /create'e
+ * hiç ulaşamıyor, sunucuda yönlendiriliyor. Buradaki kontrol, oturum
+ * sayfa açıkken düşerse (jeton süresi, başka sekmede çıkış) devreye
+ * giriyor.
  */
 export function useRequireUser(): { user: User | null; ready: boolean } {
   const { user, ready } = useSession();
@@ -44,14 +72,39 @@ export function useRequireUser(): { user: User | null; ready: boolean } {
   return { user, ready };
 }
 
-/** Sunucu anlık görüntüsü de sabit kimlikte olmalı; her çağrıda yeni bir
-    dizi döndürmek hydration sırasında sonsuz render'a yol açıyor. */
-const NO_ANIMS: Animation[] = [];
-
 /** Kullanıcının animasyonları; ekleme ve silmede kendini tazeler. */
 export function useAnimations(): { anims: Animation[]; ready: boolean } {
-  const anims = useSyncExternalStore(subscribe, getAnimations, () => NO_ANIMS);
-  return { anims, ready: useMounted() };
+  const [state, setState] = useState<{ anims: Animation[]; ready: boolean }>({
+    anims: [],
+    ready: false,
+  });
+
+  useEffect(() => {
+    let alive = true;
+
+    const load = () => {
+      listAnimations()
+        .then((anims) => {
+          if (alive) setState({ anims, ready: true });
+        })
+        .catch(() => {
+          // Giriş yapılmamışsa RLS boş döndürür; hata durumunda da
+          // ekranı boş listeyle açık tutmak, kırık bir sayfadan iyi.
+          if (alive) setState({ anims: [], ready: true });
+        });
+    };
+
+    load();
+    const unsubscribe = subscribe(load);
+
+    return () => {
+      // Bileşen gittikten sonra dönen cevap state'e yazmasın.
+      alive = false;
+      unsubscribe();
+    };
+  }, []);
+
+  return state;
 }
 
 /**

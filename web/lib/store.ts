@@ -1,25 +1,24 @@
+'use client';
+
 /**
- * Veri katmanı — şimdilik localStorage, sonra Supabase.
+ * Veri katmanı — Supabase.
  *
- * Bu dosyanın tek işi, sayfaların veriye nasıl ulaştığını tek bir yerde
- * toplamak. Ekranların hiçbiri localStorage'ı doğrudan bilmiyor; hepsi
- * buradaki fonksiyonları çağırıyor ve hepsi `Promise` döndürüyor. Supabase
- * geldiğinde değişecek tek dosya bu: gövdeler `supabase.auth.*` ve
- * `supabase.from('animations')` çağrılarıyla değiştirilir, çağrı yerlerine
- * dokunulmaz.
+ * Ekranların hiçbiri Supabase'i bilmiyor; hepsi buradaki fonksiyonları
+ * çağırıyor. Sorgular tarayıcıdan gidiyor ama güvenlik arayüze
+ * bırakılmadı: hangi satırı kimin göreceğini veritabanındaki RLS
+ * kuralları belirliyor (bkz. supabase/migrations/0001_init.sql). Buradaki
+ * bir hata başkasının verisini açığa çıkaramaz.
  *
- * Şu anki halinin sınırları (backend gelince kendiliğinden kalkar):
- *  - Hesap ve animasyonlar yalnızca o tarayıcıda durur; paylaşılan bir link
- *    başka bir cihazda açılırsa veri bulunamaz.
- *  - Parola saklanmıyor, doğrulama kodu sorulmuyor: her kod kabul edilir.
+ * Sınırlar da veritabanında: kullanıcı başına iki animasyon bir trigger,
+ * metin uzunlukları CHECK kısıtı. Arayüz bunları ayrıca gösteriyor ama
+ * asıl yerleri orası — API'ye doğrudan istek atılabilir.
  */
-import { nanoid } from 'nanoid';
-import { MAX_ANIMATIONS } from './site';
+import { supabaseBrowser } from './supabase/client';
 
 export type User = {
   id: string;
   email: string;
-  /** Kayıt anında otomatik üretilir, giriş yaparken kullanılabilir. */
+  /** Kayıt anında bir trigger üretiyor; giriş yaparken kullanılabilir. */
   username: string;
 };
 
@@ -34,244 +33,280 @@ export type Animation = {
   createdAt: string;
 };
 
-const KEY_USER = 'sg.user';
-const KEY_ANIMS = 'sg.anims';
+export type AnimationInput = { msgs: string[]; sig: string };
 
-// ─── localStorage yardımcıları ──────────────────────────────────────────────
-// Gizli sekmede ve depolama kapalıyken erişim exception atıyor; okuma da
-// yazma da sessizce yutuluyor ki site çökmesin.
+/** Veritabanındaki animations satırı. */
+type AnimationRow = {
+  id: string;
+  slug: string;
+  msgs: string[];
+  sig: string | null;
+  created_at: string;
+};
 
-function read<T>(key: string, fallback: T): T {
-  if (typeof window === 'undefined') return fallback;
-  try {
-    const raw = localStorage.getItem(key);
-    return raw ? (JSON.parse(raw) as T) : fallback;
-  } catch {
-    return fallback;
-  }
-}
+const toAnimation = (row: AnimationRow): Animation => ({
+  id: row.id,
+  slug: row.slug,
+  msgs: row.msgs,
+  sig: row.sig ?? '',
+  createdAt: row.created_at,
+});
 
-function write(key: string, value: unknown) {
-  if (typeof window === 'undefined') return;
-  try {
-    localStorage.setItem(key, JSON.stringify(value));
-  } catch {
-    /* depolama yok ya da dolu — kullanıcıya gösterecek bir şey yok */
-  }
-}
-
-function remove(key: string) {
-  if (typeof window === 'undefined') return;
-  try {
-    localStorage.removeItem(key);
-  } catch {
-    /* yukarıdaki ile aynı */
-  }
-}
-
-// ─── Oturum değişikliği yayını ──────────────────────────────────────────────
-// Header her sayfada duruyor ve giriş durumunu göstermesi gerekiyor. Oturum
-// değiştiğinde haberi olsun diye basit bir abone listesi tutuyoruz.
+// ─── Değişiklik yayını ──────────────────────────────────────────────────────
+// Header her sayfada duruyor ve giriş durumunu göstermesi gerekiyor;
+// animasyon listesi de ekleme/silmede kendini tazelemeli.
 
 type Listener = () => void;
 const listeners = new Set<Listener>();
 
-/** Oturum ya da animasyon listesi değişince çağrılır. */
 export function subscribe(fn: Listener): () => void {
   listeners.add(fn);
-  return () => listeners.delete(fn);
+  return () => {
+    listeners.delete(fn);
+  };
 }
 
 function announce() {
   listeners.forEach((fn) => fn());
 }
 
-// ─── Username üretimi ───────────────────────────────────────────────────────
-// Supabase'de bu bir trigger olacak. Buradaki liste sahnenin sözlüğünden:
-// hepsi gökyüzüne ait, kimsenin gerçek adına benzemeyen kelimeler.
-
-const ADJECTIVES = ['quiet', 'distant', 'silver', 'drifting', 'northern', 'amber', 'gentle', 'pale'];
-const NOUNS = ['comet', 'orbit', 'meteor', 'lantern', 'horizon', 'nebula', 'dusk', 'signal'];
-
-function makeUsername(): string {
-  const a = ADJECTIVES[Math.floor(Math.random() * ADJECTIVES.length)];
-  const n = NOUNS[Math.floor(Math.random() * NOUNS.length)];
-  return `${a}-${n}-${Math.floor(Math.random() * 9000) + 1000}`;
+// Supabase oturum değiştirdiğinde de haber ver (başka sekmede çıkış
+// yapılması, jetonun yenilenmesi, e-posta linkiyle dönüş...).
+if (typeof window !== 'undefined') {
+  supabaseBrowser().auth.onAuthStateChange(() => announce());
 }
 
 // ─── Oturum ─────────────────────────────────────────────────────────────────
 
 /**
- * O anki kullanıcı, yoksa null. Sunucuda her zaman null döner.
+ * O anki kullanıcı, yoksa null.
  *
- * Sonuç önbelleğe alınıyor: React'in `useSyncExternalStore`'u her render'da
- * bu fonksiyonu çağırıyor ve veri değişmediği sürece AYNI nesneyi geri
- * almak zorunda. Her seferinde `JSON.parse`'ın yeni nesnesini döndürseydik
- * React durumu sürekli değişmiş sayıp sonsuz döngüye girerdi.
+ * `getUser()` jetonu Supabase'e doğrulatıyor; `getSession()` çerezdekini
+ * olduğu gibi döndürdüğü için kimlik kararı verirken kullanılmamalı.
  */
-let userRaw: string | null = null;
-let userValue: User | null = null;
+export async function getUser(): Promise<User | null> {
+  const supabase = supabaseBrowser();
 
-export function getUser(): User | null {
-  if (typeof window === 'undefined') return null;
-  let raw: string | null = null;
-  try {
-    raw = localStorage.getItem(KEY_USER);
-  } catch {
-    return null;
-  }
-  if (raw !== userRaw) {
-    userRaw = raw;
-    try {
-      userValue = raw ? (JSON.parse(raw) as User) : null;
-    } catch {
-      userValue = null;
-    }
-  }
-  return userValue;
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return null;
+
+  const { data: profile } = await supabase
+    .from('profiles')
+    .select('username')
+    .eq('id', user.id)
+    .maybeSingle();
+
+  return {
+    id: user.id,
+    email: user.email ?? '',
+    // Profil satırı trigger ile açılıyor; yine de gelmezse arayüz boş
+    // bir isim yerine bir şey göstersin.
+    username: profile?.username ?? '…',
+  };
 }
 
-/**
- * Kullanıcıyı oturuma yazar. Aynı e-postayla tekrar giriliyorsa eski
- * username korunur — kullanıcı her girişte başka bir isim görmesin.
- */
-function setUser(email: string): User {
-  const existing = getUser();
-  const user: User =
-    existing && existing.email === email
-      ? existing
-      : { id: nanoid(12), email, username: makeUsername() };
-  write(KEY_USER, user);
+/** E-posta ya da kullanıcı adıyla giriş. */
+export async function signIn(identifier: string, password: string): Promise<User> {
+  const id = identifier.trim();
+  let email = id;
+
+  if (!id.includes('@')) {
+    // Kullanıcı adı verilmiş. Username → e-posta çevirisi tarayıcıda
+    // yapılamaz: profiles'ı okumak için giriş gerekiyor ve zaten
+    // e-postaları herkese açmak istemiyoruz. Sunucu hallediyor.
+    const res = await fetch('/api/auth/email-for-username', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ username: id }),
+    });
+    if (!res.ok) throw new Error('Wrong username or password.');
+    email = (await res.json()).email;
+  }
+
+  const { error } = await supabaseBrowser().auth.signInWithPassword({ email, password });
+  if (error) throw new Error(error.message);
+
+  const user = await getUser();
+  if (!user) throw new Error('Could not start a session.');
   announce();
   return user;
 }
 
-export async function signIn(identifier: string, _password: string): Promise<User> {
-  // Supabase'de: username girildiyse sunucuda e-postaya çevrilip
-  // signInWithPassword() çağrılacak. Şimdilik ne yazılırsa kabul.
-  const email = identifier.includes('@') ? identifier : 'you@example.com';
-  return setUser(email);
-}
-
-export async function signInWithGoogle(): Promise<User> {
-  return setUser('you@gmail.com');
+export async function signInWithGoogle(): Promise<void> {
+  const { error } = await supabaseBrowser().auth.signInWithOAuth({
+    provider: 'google',
+    options: { redirectTo: `${window.location.origin}/auth/callback?next=/account` },
+  });
+  if (error) throw new Error(error.message);
 }
 
 /**
- * Kayıt. Gerçekte burada e-posta gider ve kullanıcı kod ekranında bekler;
- * hesap ancak `verifyCode` sonrası açılır. O yüzden burada oturum açılmıyor.
+ * Kayıt.
+ *
+ * Doğrulama açıkken Supabase oturum döndürmüyor; kullanıcı e-postasındaki
+ * kodu girmek zorunda. Kapalıyken oturum doğrudan geliyor. Dönen
+ * `needsCode` arayüzün hangi ekranı göstereceğini belirliyor, yani
+ * doğrulama ayarı değişince arayüzde bir şey değiştirmek gerekmiyor.
  */
-export async function signUp(email: string, _password: string): Promise<{ email: string }> {
-  return { email };
+export async function signUp(
+  email: string,
+  password: string,
+): Promise<{ email: string; needsCode: boolean }> {
+  const { data, error } = await supabaseBrowser().auth.signUp({ email, password });
+  if (error) throw new Error(error.message);
+
+  announce();
+  return { email, needsCode: !data.session };
 }
 
-/** Kod doğrulama. Backend gelene kadar altı haneli her şey kabul edilir. */
-export async function verifyCode(email: string, _code: string): Promise<User> {
-  return setUser(email);
+/** Kayıt sonrası e-postayla gelen altı haneli kod. */
+export async function verifyCode(email: string, code: string): Promise<User> {
+  const { error } = await supabaseBrowser().auth.verifyOtp({
+    email,
+    token: code.trim(),
+    type: 'email',
+  });
+  if (error) throw new Error(error.message);
+
+  const user = await getUser();
+  if (!user) throw new Error('Could not start a session.');
+  announce();
+  return user;
 }
 
 export async function requestPasswordReset(email: string): Promise<{ email: string }> {
+  const { error } = await supabaseBrowser().auth.resetPasswordForEmail(email.trim());
+  if (error) throw new Error(error.message);
   return { email };
 }
 
-export async function resetPassword(_password: string): Promise<void> {
-  /* Supabase'de updateUser({ password }) olacak. */
+/** Şifre sıfırlama kodunu doğrular; sonrasında yeni parola yazılabilir. */
+export async function verifyRecoveryCode(email: string, code: string): Promise<void> {
+  const { error } = await supabaseBrowser().auth.verifyOtp({
+    email,
+    token: code.trim(),
+    type: 'recovery',
+  });
+  if (error) throw new Error(error.message);
+  announce();
+}
+
+export async function resetPassword(password: string): Promise<void> {
+  const { error } = await supabaseBrowser().auth.updateUser({ password });
+  if (error) throw new Error(error.message);
+  announce();
 }
 
 export async function signOut(): Promise<void> {
-  remove(KEY_USER);
+  await supabaseBrowser().auth.signOut();
   announce();
 }
 
 // ─── Animasyonlar ───────────────────────────────────────────────────────────
 
-function readAnims(): Animation[] {
-  return read<Animation[]>(KEY_ANIMS, []);
-}
-
-/** Sunucuda ve depolama boşken dönen tek ve değişmez liste. */
-const NO_ANIMS: Animation[] = [];
-
-/** `getUser` ile aynı sebeple önbellekli: nesne kimliği sabit kalmalı. */
-let animsRaw: string | null = null;
-let animsValue: Animation[] = NO_ANIMS;
-
-export function getAnimations(): Animation[] {
-  if (typeof window === 'undefined') return NO_ANIMS;
-  let raw: string | null = null;
-  try {
-    raw = localStorage.getItem(KEY_ANIMS);
-  } catch {
-    return NO_ANIMS;
-  }
-  if (raw !== animsRaw) {
-    animsRaw = raw;
-    try {
-      animsValue = raw ? (JSON.parse(raw) as Animation[]) : NO_ANIMS;
-    } catch {
-      animsValue = NO_ANIMS;
-    }
-  }
-  return animsValue;
-}
-
 export async function listAnimations(): Promise<Animation[]> {
-  return readAnims();
+  const { data, error } = await supabaseBrowser()
+    .from('animations')
+    .select('id, slug, msgs, sig, created_at')
+    .order('created_at', { ascending: true });
+
+  if (error) throw new Error(error.message);
+  return (data ?? []).map(toAnimation);
 }
 
 export async function getAnimation(id: string): Promise<Animation | null> {
-  return readAnims().find((a) => a.id === id) ?? null;
-}
+  const { data } = await supabaseBrowser()
+    .from('animations')
+    .select('id, slug, msgs, sig, created_at')
+    .eq('id', id)
+    .maybeSingle();
 
-/** Paylaşılan linkin açtığı sorgu. Giriş yapılmamış olabilir. */
-export async function getAnimationBySlug(slug: string): Promise<Animation | null> {
-  return readAnims().find((a) => a.slug === slug) ?? null;
+  return data ? toAnimation(data) : null;
 }
-
-export type AnimationInput = { msgs: string[]; sig: string };
 
 /**
- * Yeni animasyon. Sınır aşılırsa hata atar — arayüz zaten `+` butonunu
- * gizliyor ama sınır burada da duruyor; Supabase'de aynı kural bir trigger
- * olarak veritabanında tekrar edilecek, çünkü arayüz atlatılabilir.
+ * Paylaşılan linkin açtığı sorgu. Giriş yapılmamış olabilir.
+ *
+ * Tabloya değil, `animation_by_slug` fonksiyonuna soruyor: o fonksiyon
+ * yalnızca slug'ı bilinen tek satırı ve yalnızca gösterilecek alanları
+ * döndürüyor. Tabloyu listelemek mümkün değil — sahibi, kimliği, tarihi
+ * dışarı hiç çıkmıyor.
  */
-export async function createAnimation(input: AnimationInput): Promise<Animation> {
-  const anims = readAnims();
-  if (anims.length >= MAX_ANIMATIONS) throw new Error('animation limit reached');
+export async function getAnimationBySlug(
+  slug: string,
+): Promise<{ msgs: string[]; sig: string } | null> {
+  const { data, error } = await supabaseBrowser().rpc('animation_by_slug', {
+    wanted_slug: slug,
+  });
 
-  const anim: Animation = {
-    id: nanoid(12),
-    // Artan sayı KULLANMA: 1, 2, 3… olsaydı başkasının mesajını sırayla
-    // gezmek mümkün olurdu. Tahmin edilemez olması gerekiyor.
-    slug: nanoid(10),
-    msgs: input.msgs,
-    sig: input.sig,
-    createdAt: new Date().toISOString(),
-  };
-
-  write(KEY_ANIMS, anims.concat(anim));
-  announce();
-  return anim;
+  if (error || !data || data.length === 0) return null;
+  return { msgs: data[0].msgs, sig: data[0].sig ?? '' };
 }
 
-export async function updateAnimation(id: string, input: AnimationInput): Promise<Animation | null> {
-  const anims = readAnims();
-  const found = anims.find((a) => a.id === id);
-  if (!found) return null;
+/** Tahmin edilemez kısa kod. Artan sayı KULLANILMAZ: sırayla gezip
+    başkasının mesajını okumak mümkün olurdu. */
+function makeSlug(): string {
+  const alphabet = 'abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const bytes = crypto.getRandomValues(new Uint8Array(10));
+  return Array.from(bytes, (b) => alphabet[b % alphabet.length]).join('');
+}
 
-  const updated = { ...found, ...input };
-  write(KEY_ANIMS, anims.map((a) => (a.id === id ? updated : a)));
+export async function createAnimation(input: AnimationInput): Promise<Animation> {
+  const supabase = supabaseBrowser();
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) throw new Error('You need to be signed in.');
+
+  const { data, error } = await supabase
+    .from('animations')
+    .insert({ owner_id: user.id, slug: makeSlug(), msgs: input.msgs, sig: input.sig })
+    .select('id, slug, msgs, sig, created_at')
+    .single();
+
+  if (error) {
+    // İki animasyon sınırı veritabanındaki bir trigger; mesajı olduğu
+    // gibi göstermek yerine arayüzün anladığı hâle çeviriyoruz.
+    if (error.message.includes('animation limit reached')) {
+      throw new Error('animation limit reached');
+    }
+    throw new Error(error.message);
+  }
+
   announce();
-  return updated;
+  return toAnimation(data);
+}
+
+export async function updateAnimation(
+  id: string,
+  input: AnimationInput,
+): Promise<Animation | null> {
+  const { data, error } = await supabaseBrowser()
+    .from('animations')
+    .update({ msgs: input.msgs, sig: input.sig })
+    .eq('id', id)
+    .select('id, slug, msgs, sig, created_at')
+    .maybeSingle();
+
+  if (error) throw new Error(error.message);
+  announce();
+  return data ? toAnimation(data) : null;
 }
 
 export async function deleteAnimation(id: string): Promise<void> {
-  write(KEY_ANIMS, readAnims().filter((a) => a.id !== id));
+  const { error } = await supabaseBrowser().from('animations').delete().eq('id', id);
+  if (error) throw new Error(error.message);
   announce();
 }
 
 /** Paylaşılabilir tam adres. */
 export function shareUrl(slug: string): string {
-  const base = typeof window !== 'undefined' ? window.location.origin : '';
+  const base =
+    typeof window !== 'undefined'
+      ? window.location.origin
+      : (process.env.NEXT_PUBLIC_SITE_URL ?? '');
   return `${base}/a/${slug}`;
 }

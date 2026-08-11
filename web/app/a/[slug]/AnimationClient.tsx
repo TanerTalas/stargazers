@@ -16,17 +16,24 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { SceneStage } from '@/components/SceneStage';
-import { getAnimationBySlug, type Animation } from '@/lib/store';
+import { getAnimationBySlug } from '@/lib/store';
+
+/** Paylaşılan sayfanın ihtiyacı olan her şey. Sahibi, kimliği ve tarihi
+    veritabanından hiç çıkmıyor — `animation_by_slug` yalnızca bu ikisini
+    döndürüyor. */
+type SharedAnimation = { msgs: string[]; sig: string };
 
 export function AnimationClient({ slug }: { slug: string }) {
-  const [anim, setAnim] = useState<Animation | null>(null);
+  const [anim, setAnim] = useState<SharedAnimation | null>(null);
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    getAnimationBySlug(slug).then((a) => {
-      setAnim(a);
-      setReady(true);
-    });
+    getAnimationBySlug(slug)
+      .then((a) => {
+        setAnim(a);
+        setReady(true);
+      })
+      .catch(() => setReady(true));
   }, [slug]);
 
   if (!ready) {

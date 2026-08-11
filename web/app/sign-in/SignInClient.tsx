@@ -17,6 +17,7 @@ import {
   signInWithGoogle,
   signUp,
   verifyCode,
+  verifyRecoveryCode,
 } from '@/lib/store';
 import { GoogleIcon } from '@/components/icons';
 
@@ -61,8 +62,12 @@ export function SignInClient({ initialTab }: { initialTab: 'signin' | 'signup' }
     setError('');
     try {
       await fn();
-    } catch {
-      setError('Something went wrong. Please try again.');
+    } catch (err) {
+      // Supabase'in mesajları kullanıcıya doğrudan gösterilebilecek
+      // kadar anlaşılır ("Invalid login credentials", "User already
+      // registered"). Hepsini "bir şeyler ters gitti"ye çevirmek,
+      // kullanıcının düzeltebileceği hatayı da gizliyordu.
+      setError(err instanceof Error && err.message ? err.message : 'Something went wrong.');
     } finally {
       setBusy(false);
     }
@@ -77,11 +82,9 @@ export function SignInClient({ initialTab }: { initialTab: 'signin' | 'signup' }
     });
   };
 
-  const onGoogle = () =>
-    run(async () => {
-      await signInWithGoogle();
-      router.push('/account');
-    });
+  // Google'a yönlendirme tarayıcı tarafından yapılıyor; buradan ayrıca
+  // gezinmeye çalışmak yönlendirmeyle yarışıyor.
+  const onGoogle = () => run(() => signInWithGoogle());
 
   const onSignUp = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -92,7 +95,15 @@ export function SignInClient({ initialTab }: { initialTab: 'signin' | 'signup' }
       return;
     }
     run(async () => {
-      await signUp(email, String(f.get('pw') ?? ''));
+      const { needsCode } = await signUp(email, String(f.get('pw') ?? ''));
+
+      // E-posta doğrulaması kapalıysa Supabase oturumu doğrudan veriyor;
+      // kullanıcıyı olmayan bir kodu beklemeye bırakmanın anlamı yok.
+      if (!needsCode) {
+        router.push('/account');
+        return;
+      }
+
       setPendingEmail(email);
       setCodeReason('signup');
       setResendLabel('Send it again');
@@ -120,6 +131,9 @@ export function SignInClient({ initialTab }: { initialTab: 'signin' | 'signup' }
         await verifyCode(pendingEmail, code);
         router.push('/account');
       } else {
+        // Şifre sıfırlamada kod BURADA doğrulanmalı: yeni parolayı
+        // yazabilmek için önce o kodun açtığı oturum gerekiyor.
+        await verifyRecoveryCode(pendingEmail, code);
         go('reset');
       }
     });
