@@ -20,6 +20,7 @@ import {
   verifyRecoveryCode,
 } from '@/lib/store';
 import { GoogleIcon } from '@/components/icons';
+import { Turnstile, turnstileEnabled } from '@/components/Turnstile';
 
 type View = 'signin' | 'signup' | 'code' | 'forgot' | 'reset';
 
@@ -50,6 +51,14 @@ export function SignInClient({ initialTab }: { initialTab: 'signin' | 'signup' }
   /** Kod ekranına nereden gelindi: kayıttan mı, şifre sıfırlamadan mı. */
   const [codeReason, setCodeReason] = useState<'signup' | 'forgot'>('signup');
   const [resendLabel, setResendLabel] = useState('Send it again');
+  /**
+   * Turnstile jetonu. Supabase'de captcha açıldığında GİRİŞ dahil bütün
+   * auth çağrıları jeton istiyor, o yüzden tek bir yerde tutulup üç forma
+   * da veriliyor. Jeton bir kez kullanılıyor: başarısız denemeden sonra
+   * widget'ı sıfırlamak için `formKey` artırılıyor.
+   */
+  const [token, setToken] = useState<string | null>(null);
+  const [formKey, setFormKey] = useState(0);
 
   const go = (next: View) => {
     setView(next);
@@ -68,6 +77,10 @@ export function SignInClient({ initialTab }: { initialTab: 'signin' | 'signup' }
       // registered"). Hepsini "bir şeyler ters gitti"ye çevirmek,
       // kullanıcının düzeltebileceği hatayı da gizliyordu.
       setError(err instanceof Error && err.message ? err.message : 'Something went wrong.');
+      // Turnstile jetonu tek kullanımlık; başarısız denemeden sonra
+      // widget yenilenmezse ikinci deneme kesin başarısız oluyor.
+      setToken(null);
+      setFormKey((n) => n + 1);
     } finally {
       setBusy(false);
     }
@@ -77,7 +90,7 @@ export function SignInClient({ initialTab }: { initialTab: 'signin' | 'signup' }
     e.preventDefault();
     const f = new FormData(e.currentTarget);
     run(async () => {
-      await signIn(String(f.get('id') ?? ''), String(f.get('pw') ?? ''));
+      await signIn(String(f.get('id') ?? ''), String(f.get('pw') ?? ''), token);
       router.push('/account');
     });
   };
@@ -95,7 +108,7 @@ export function SignInClient({ initialTab }: { initialTab: 'signin' | 'signup' }
       return;
     }
     run(async () => {
-      const { needsCode } = await signUp(email, String(f.get('pw') ?? ''));
+      const { needsCode } = await signUp(email, String(f.get('pw') ?? ''), token);
 
       // E-posta doğrulaması kapalıysa Supabase oturumu doğrudan veriyor;
       // kullanıcıyı olmayan bir kodu beklemeye bırakmanın anlamı yok.
@@ -115,7 +128,7 @@ export function SignInClient({ initialTab }: { initialTab: 'signin' | 'signup' }
     e.preventDefault();
     const email = String(new FormData(e.currentTarget).get('email') ?? '');
     run(async () => {
-      await requestPasswordReset(email);
+      await requestPasswordReset(email, token);
       setPendingEmail(email);
       setCodeReason('forgot');
       setResendLabel('Send it again');
@@ -181,8 +194,9 @@ export function SignInClient({ initialTab }: { initialTab: 'signin' | 'signup' }
           <h1 className={`${H1} mb-1.5`}>Welcome back</h1>
           <input name="id" required placeholder="Email or username" className="sg-input" />
           <input name="pw" type="password" required placeholder="Password" className="sg-input" />
+          <Turnstile key={formKey} onToken={setToken} />
           {errorLine}
-          <button type="submit" disabled={busy} className={PRIMARY}>
+          <button type="submit" disabled={busy || (turnstileEnabled && !token)} className={PRIMARY}>
             Sign in
           </button>
           <GoogleButton onClick={onGoogle} />
@@ -204,8 +218,9 @@ export function SignInClient({ initialTab }: { initialTab: 'signin' | 'signup' }
             placeholder="Confirm password"
             className="sg-input"
           />
+          <Turnstile key={formKey} onToken={setToken} />
           {errorLine}
-          <button type="submit" disabled={busy} className={PRIMARY}>
+          <button type="submit" disabled={busy || (turnstileEnabled && !token)} className={PRIMARY}>
             Create account
           </button>
           <GoogleButton onClick={onGoogle} />
@@ -250,8 +265,9 @@ export function SignInClient({ initialTab }: { initialTab: 'signin' | 'signup' }
             Enter the email on your account and we will send you a code.
           </p>
           <input name="email" type="email" required placeholder="Email" className="sg-input" />
+          <Turnstile key={formKey} onToken={setToken} />
           {errorLine}
-          <button type="submit" disabled={busy} className={PRIMARY}>
+          <button type="submit" disabled={busy || (turnstileEnabled && !token)} className={PRIMARY}>
             Send code
           </button>
           <button type="button" onClick={() => go('signin')} className={QUIET}>

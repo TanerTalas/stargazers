@@ -108,7 +108,11 @@ export async function getUser(): Promise<User | null> {
 }
 
 /** E-posta ya da kullanıcı adıyla giriş. */
-export async function signIn(identifier: string, password: string): Promise<User> {
+export async function signIn(
+  identifier: string,
+  password: string,
+  captchaToken?: string | null,
+): Promise<User> {
   const id = identifier.trim();
   let email = id;
 
@@ -125,7 +129,11 @@ export async function signIn(identifier: string, password: string): Promise<User
     email = (await res.json()).email;
   }
 
-  const { error } = await supabaseBrowser().auth.signInWithPassword({ email, password });
+  const { error } = await supabaseBrowser().auth.signInWithPassword({
+    email,
+    password,
+    options: captchaToken ? { captchaToken } : undefined,
+  });
   if (error) throw new Error(error.message);
 
   const user = await getUser();
@@ -153,8 +161,13 @@ export async function signInWithGoogle(): Promise<void> {
 export async function signUp(
   email: string,
   password: string,
+  captchaToken?: string | null,
 ): Promise<{ email: string; needsCode: boolean }> {
-  const { data, error } = await supabaseBrowser().auth.signUp({ email, password });
+  const { data, error } = await supabaseBrowser().auth.signUp({
+    email,
+    password,
+    options: captchaToken ? { captchaToken } : undefined,
+  });
   if (error) throw new Error(error.message);
 
   announce();
@@ -176,8 +189,14 @@ export async function verifyCode(email: string, code: string): Promise<User> {
   return user;
 }
 
-export async function requestPasswordReset(email: string): Promise<{ email: string }> {
-  const { error } = await supabaseBrowser().auth.resetPasswordForEmail(email.trim());
+export async function requestPasswordReset(
+  email: string,
+  captchaToken?: string | null,
+): Promise<{ email: string }> {
+  const { error } = await supabaseBrowser().auth.resetPasswordForEmail(
+    email.trim(),
+    captchaToken ? { captchaToken } : undefined,
+  );
   if (error) throw new Error(error.message);
   return { email };
 }

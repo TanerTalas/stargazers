@@ -6,11 +6,14 @@
  * Form gönderildikten sonra yerini bir teşekkür mesajına bırakır.
  */
 import { useState } from 'react';
+import { Turnstile, turnstileEnabled } from '../Turnstile';
 
 type State = 'idle' | 'sending' | 'sent' | 'error';
 
 export function ContactForm() {
   const [state, setState] = useState<State>('idle');
+  const [token, setToken] = useState<string | null>(null);
+  const [message, setMessage] = useState('');
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -25,10 +28,22 @@ export function ContactForm() {
           name: form.get('name'),
           email: form.get('email'),
           message: form.get('message'),
+          turnstileToken: token,
         }),
       });
-      setState(res.ok ? 'sent' : 'error');
+
+      if (res.ok) {
+        setState('sent');
+        return;
+      }
+
+      // Sunucunun söylediğini göster: "çok fazla mesaj" ile "doğrulanamadı"
+      // farklı sorunlar ve kullanıcının yapacağı şey de farklı.
+      const data = await res.json().catch(() => null);
+      setMessage(data?.error ?? '');
+      setState('error');
     } catch {
+      setMessage('');
       setState('error');
     }
   }
@@ -64,15 +79,19 @@ export function ContactForm() {
         className="sg-input resize-y leading-relaxed"
       />
 
+      <Turnstile onToken={setToken} />
+
       {state === 'error' && (
-        <p className="m-0 text-[13px] leading-snug font-light text-warn">
-          That did not go through. Please try again, or write to the address on the left.
+        <p className="m-0 text-[13px] leading-snug font-light text-warn" role="alert">
+          {message || 'That did not go through. Please try again, or write to the address on the left.'}
         </p>
       )}
 
       <button
         type="submit"
-        disabled={state === 'sending'}
+        // Turnstile kuruluysa token gelmeden gönderim yok; kullanıcı boşuna
+        // doldurup sunucudan ret almasın.
+        disabled={state === 'sending' || (turnstileEnabled && !token)}
         className="sg-btn self-start px-6 py-3 text-[13px] leading-none disabled:cursor-default disabled:opacity-60"
       >
         {state === 'sending' ? 'Sending…' : 'Send'}

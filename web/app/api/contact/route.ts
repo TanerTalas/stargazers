@@ -10,10 +10,16 @@
  */
 import { NextResponse } from 'next/server';
 import { clientIp, rateLimitShared, tooManyRequests } from '@/lib/rate-limit';
+import { verifyTurnstile } from '@/lib/turnstile';
 
 const LIMITS = { name: 80, email: 160, message: 2000 };
 
-type Payload = { name?: unknown; email?: unknown; message?: unknown };
+type Payload = {
+  name?: unknown;
+  email?: unknown;
+  message?: unknown;
+  turnstileToken?: unknown;
+};
 
 function clean(value: unknown, max: number): string | null {
   if (typeof value !== 'string') return null;
@@ -23,9 +29,11 @@ function clean(value: unknown, max: number): string | null {
 }
 
 export async function POST(request: Request) {
+  const ip = clientIp(request);
+
   // Kimse buradan toplu mesaj yollayamasın. Gerçek bir kişi on dakikada
   // üç kereden fazla yazmaz.
-  const limit = await rateLimitShared(`contact:${clientIp(request)}`, 3, 10 * 60_000);
+  const limit = await rateLimitShared(`contact:${ip}`, 3, 10 * 60_000);
   if (!limit.ok) {
     return tooManyRequests(limit.retryAfter, 'Too many messages. Please try again later.');
   }
@@ -47,8 +55,16 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Please fill in every field.' }, { status: 400 });
   }
 
-  // TODO(backend): Turnstile doğrulaması, IP başına hız sınırı ve
-  // Resend ile tanertalas.dev@gmail.com adresine gönderim.
+  // Bot kontrolü doğrulamadan SONRA: geçersiz forma boşuna Cloudflare'a
+  // gitmeye gerek yok.
+  if (!(await verifyTurnstile(body.turnstileToken, ip))) {
+    return NextResponse.json(
+      { error: 'We could not verify that you are human. Please try again.' },
+      { status: 400 },
+    );
+  }
+
+  // TODO(backend): Resend ile tanertalas.dev@gmail.com adresine gönderim.
   console.info('[contact]', { name, email, length: message.length });
 
   return NextResponse.json({ ok: true });

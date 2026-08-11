@@ -41,11 +41,12 @@ function shared(): string[] {
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob:",
     "font-src 'self' data:",
-    `connect-src 'self' https://*.supabase.co wss://*.supabase.co https://unpkg.com${
+    `connect-src 'self' https://*.supabase.co wss://*.supabase.co https://unpkg.com https://challenges.cloudflare.com${
       isDev ? ' ws://localhost:* http://localhost:*' : ''
     }`,
-    // Sahneyi kendi sayfamıza gömüyoruz.
-    "frame-src 'self'",
+    // Sahneyi kendi sayfamıza gömüyoruz; Turnstile de kendi iframe'ini
+    // açıyor.
+    "frame-src 'self' https://challenges.cloudflare.com",
     // Kendi sayfalarımız dışında kimse bizi çerçeveleyemesin. 'none' DEĞİL:
     // sahne iframe'i aynı kaynaktan geliyor ve 'none' onu da engelliyor.
     "frame-ancestors 'self'",
@@ -71,6 +72,9 @@ export function appCsp(nonce: string): string {
      * Geliştirmede `unsafe-eval` şart: Turbopack'in sıcak yenilemesi
      * onsuz çalışmıyor. Üretimde yok.
      */
+    // Turnstile'ın script'i burada yazılı DEĞİL, gerek yok: onu bizim
+    // nonce'lu kodumuz enjekte ediyor ve `strict-dynamic` sayesinde
+    // güvenilir sayılıyor.
     `script-src 'nonce-${nonce}' 'strict-dynamic' 'self'${isDev ? " 'unsafe-eval'" : ''}`,
   ].join('; ');
 }
