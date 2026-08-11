@@ -20,6 +20,19 @@ export const MAX_ANIMATIONS = 2;
 /** Bir animasyondaki en fazla metin bloğu sayısı. */
 export const MAX_TEXTS = 4;
 
+/**
+ * Bir metin bloğundaki en fazla karakter.
+ *
+ * Veritabanındaki `msgs_length` kısıtıyla AYNI OLMAK ZORUNDA
+ * (supabase/migrations/0001_init.sql). Buradaki sayı yalnızca kullanıcıyı
+ * uyarmak için; asıl sınır orada, çünkü arayüz atlatılabiliyor. İkisi
+ * ayrışırsa kullanıcı yazdığını kaydedemiyor ve sebebini anlamıyor.
+ */
+export const MAX_MESSAGE = 600;
+
+/** İmza uzunluğu — yine şemadaki `sig_length` ile aynı. */
+export const MAX_SIGNATURE = 60;
+
 /** Metin girilmediğinde önizlemede gösterilen örnek cümle. */
 export const DEFAULT_MSG = 'I want to be with you forever';
 

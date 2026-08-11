@@ -20,7 +20,7 @@ import { ScrubBar, type ScrubBarHandle } from '@/components/create/ScrubBar';
 import { ArrowLeftIcon, PlayGlyph } from '@/components/icons';
 import { useRequireUser } from '@/lib/hooks';
 import { createAnimation, getAnimation, updateAnimation } from '@/lib/store';
-import { DEFAULT_MSG, MAX_ANIMATIONS, MAX_TEXTS } from '@/lib/site';
+import { DEFAULT_MSG, MAX_ANIMATIONS, MAX_MESSAGE, MAX_SIGNATURE, MAX_TEXTS } from '@/lib/site';
 
 const LABEL = 'text-[11px] leading-none tracking-[2.4px] uppercase text-muted';
 const HINT = 'text-xs leading-normal font-light text-faint';
@@ -48,6 +48,18 @@ function TextBlock({
         <span className="text-[11px] leading-none font-light tracking-[2px] uppercase text-faint">
           {label}
         </span>
+        {/* Sayaç yalnızca sınıra yaklaşınca beliriyor. Hep görünse
+            sayfadaki sakinliği bozuyor ve kimsenin ihtiyacı olmadığı
+            hâlde her metin kutusuna bir rakam ekliyordu. */}
+        {value.length > MAX_MESSAGE * 0.8 && (
+          <span
+            className={`ml-auto text-[11px] leading-none font-light tabular-nums ${
+              value.length >= MAX_MESSAGE ? 'text-warn' : 'text-faint'
+            }`}
+          >
+            {value.length} / {MAX_MESSAGE}
+          </span>
+        )}
         {canRemove && (
           <button
             type="button"
@@ -66,6 +78,7 @@ function TextBlock({
           value={value}
           onChange={(e) => onChange(e.target.value)}
           placeholder={DEFAULT_MSG}
+          maxLength={MAX_MESSAGE}
           className="sg-input min-h-[52px] resize-none overflow-hidden rounded-xl font-serif text-lg leading-[1.45]"
           style={{ padding: '13px 54px 13px 16px' }}
         />
@@ -211,7 +224,7 @@ export function CreateClient({ editId }: { editId: string | null }) {
               )}
 
               <span className={HINT}>
-                Each text appears on its own and fades before the next one. No length limit.
+                Each text appears on its own and fades before the next one.
               </span>
             </div>
 
@@ -223,7 +236,7 @@ export function CreateClient({ editId }: { editId: string | null }) {
                   value={sig}
                   onChange={(e) => setSig(e.target.value)}
                   placeholder="Taner"
-                  maxLength={60}
+                  maxLength={MAX_SIGNATURE}
                   className="sg-input rounded-xl tracking-[1px]"
                   style={{ padding: '14px 54px 14px 16px' }}
                 />
