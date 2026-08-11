@@ -12,18 +12,18 @@
  * Not: bu uç, kullanıcı adının varlığını doğrulayarak bir bilgi sızdırıyor
  * (deneyen, hangi kullanıcı adının kayıtlı olduğunu anlayabilir). Bunu
  * kabul ediyoruz çünkü kullanıcı adları zaten paylaşılan linklerde
- * görünmüyor ve rastgele üretiliyor — kimseyi tanımlamıyorlar. Yine de
- * hız sınırı gelene kadar açık uçlardan biri.
+ * görünmüyor ve rastgele üretiliyor — kimseyi tanımlamıyorlar. Toplu
+ * denemeyi paylaşımlı hız sayacı kesiyor.
  */
 import { NextResponse } from 'next/server';
 import { supabaseAdmin } from '@/lib/supabase/server';
-import { clientIp, rateLimit, tooManyRequests } from '@/lib/rate-limit';
+import { clientIp, rateLimitShared, tooManyRequests } from '@/lib/rate-limit';
 
 export async function POST(request: Request) {
   // Bu uç bir kullanıcı adının kayıtlı olup olmadığını doğruluyor; sınır
   // olmadan kullanıcı adı listesi çıkarılabilirdi. Giriş yaparken bir kişi
   // dakikada birkaç deneme yapar, fazlası betiktir.
-  const limit = rateLimit(`username-lookup:${clientIp(request)}`, 8, 60_000);
+  const limit = await rateLimitShared(`username-lookup:${clientIp(request)}`, 8, 60_000);
   if (!limit.ok) {
     return tooManyRequests(limit.retryAfter, 'Too many attempts. Please try again in a minute.');
   }

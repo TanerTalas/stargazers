@@ -1,20 +1,20 @@
 /**
- * Basit hız sınırı.
+ * Hız sınırı.
  *
- * Sabit pencere, bellekte. Kasıtlı olarak sade tutuldu — bir dış servise
- * (Upstash gibi) bağlanmadan da açık uçları kapatıyor.
+ * Sayaç PAYLAŞIMLI: Postgres'teki `hit_rate_limit` fonksiyonu tutuyor
+ * (bkz. supabase/migrations/0004_rate_limits.sql). Yani bütün sunucu
+ * örnekleri aynı sayacı artırıyor ve sınır gerçekten yazdığımız kadar.
  *
- * ── Sınırları bilerek kabul ediyoruz ────────────────────────────────────
+ * Bellekteki sayaç yedek olarak duruyor: veritabanına ulaşılamazsa ya da
+ * service_role anahtarı tanımlı değilse devreye giriyor. Tek başına
+ * yetersizdi (her örneğin kendi belleği var, örnek uyanınca sıfırlanıyor)
+ * ama hiç sınır olmamasından iyi.
  *
- * Vercel'de her sunucu örneğinin kendi belleği var, yani sayaç örnekler
- * arasında paylaşılmıyor: trafik dağılırsa gerçek sınır yazdığımızın
- * katı kadar olabilir. Örnek uyandığında sayaç da sıfırlanıyor.
- *
- * Bu, kararlı bir saldırganı durdurmaz. Amacı da o değil: kazara oluşan
- * döngüleri, basit betikleri ve formun art arda gönderilmesini kesiyor.
- * Gerçek koruma için Turnstile (bot) ve paylaşımlı bir sayaç (Upstash)
- * gerekiyor — ikisi de yapılacaklar listesinde.
+ * Hâlâ eksik olan: bot koruması. Hız sınırı aynı IP'den gelen seli
+ * kesiyor, dağıtık bir botneti kesmiyor — onun için Turnstile gerekiyor
+ * ve o listede duruyor.
  */
+import { supabaseAdmin } from './supabase/server';
 
 type Window = { count: number; resetAt: number };
 
@@ -38,6 +38,46 @@ export type RateLimitResult = {
 };
 
 /**
+ * Paylaşımlı sayaç. Uçlardan çağrılması gereken fonksiyon bu.
+ *
+ * Veritabanına ulaşılamazsa sessizce bellekteki sayaca düşüyor: hız
+ * sınırının çökmesi, ucun tamamen kapanmasından da tamamen açılmasından
+ * da iyi bir orta yol.
+ *
+ * @param key      sayacın kimliği — genelde "uç adı:IP"
+ * @param limit    pencere başına izin verilen istek
+ * @param windowMs pencere uzunluğu (ms)
+ */
+export async function rateLimitShared(
+  key: string,
+  limit: number,
+  windowMs: number,
+): Promise<RateLimitResult> {
+  const admin = supabaseAdmin();
+  if (!admin) return rateLimit(key, limit, windowMs);
+
+  try {
+    const { data, error } = await admin.rpc('hit_rate_limit', {
+      bucket: key,
+      max_hits: limit,
+      window_seconds: Math.round(windowMs / 1000),
+    });
+
+    if (error || !data || data.length === 0) {
+      console.warn('[rate-limit] paylaşımlı sayaç kullanılamadı, belleğe düşülüyor', error);
+      return rateLimit(key, limit, windowMs);
+    }
+
+    return { ok: data[0].allowed, retryAfter: data[0].retry_after };
+  } catch (err) {
+    console.warn('[rate-limit] paylaşımlı sayaç kullanılamadı, belleğe düşülüyor', err);
+    return rateLimit(key, limit, windowMs);
+  }
+}
+
+/**
+ * Bellekteki yedek sayaç. Doğrudan çağırma — `rateLimitShared` kullan.
+ *
  * @param key    sayacın kimliği — genelde "uç adı:IP"
  * @param limit  pencere başına izin verilen istek
  * @param windowMs pencere uzunluğu (ms)
