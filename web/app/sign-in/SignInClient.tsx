@@ -21,6 +21,7 @@ import {
 } from '@/lib/store';
 import { GoogleIcon } from '@/components/icons';
 import { Turnstile, turnstileEnabled } from '@/components/Turnstile';
+import { MAX_OTP } from '@/lib/site';
 
 type View = 'signin' | 'signup' | 'code' | 'forgot' | 'reset';
 
@@ -238,10 +239,12 @@ export function SignInClient({ initialTab }: { initialTab: 'signin' | 'signup' }
             name="code"
             required
             inputMode="numeric"
-            maxLength={6}
-            placeholder="000000"
+            maxLength={MAX_OTP}
+            placeholder={'0'.repeat(MAX_OTP)}
             autoComplete="one-time-code"
-            className="sg-input text-center text-[22px] leading-none tracking-[9px]"
+            // Harf aralığı sekiz hane sığsın diye daraltıldı; dokuz
+            // piksellik aralıkta son haneler kutunun dışına taşıyordu.
+            className="sg-input text-center text-[22px] leading-none tracking-[6px]"
             style={{ padding: 15 }}
           />
           {errorLine}

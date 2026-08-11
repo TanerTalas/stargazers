@@ -33,6 +33,20 @@ export const MAX_MESSAGE = 600;
 /** İmza uzunluğu — yine şemadaki `sig_length` ile aynı. */
 export const MAX_SIGNATURE = 60;
 
+/**
+ * E-postayla gelen doğrulama kodunun en fazla kaç hane olabileceği.
+ *
+ * Supabase'de kod uzunluğu ayarlanabiliyor (Authentication → Sign In /
+ * Providers → Email OTP Length) ve varsayılan 6 değil. Alanı 6'ya
+ * kilitlemiştik; sekiz haneli kod gelince son iki hane hiç girilemiyordu
+ * ve kullanıcı sebebini anlayamadan "geçersiz kod" alıyordu.
+ *
+ * Burada ÜST SINIR tutuluyor, tam uzunluk değil: kodu Supabase doğruluyor,
+ * bizim işimiz kullanıcının yazdığını kesmemek. Panelde uzunluk
+ * değiştirilse bile alan çalışmayı sürdürüyor.
+ */
+export const MAX_OTP = 8;
+
 /** Metin girilmediğinde önizlemede gösterilen örnek cümle. */
 export const DEFAULT_MSG = 'I want to be with you forever';
 
