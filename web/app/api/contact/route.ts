@@ -1,16 +1,22 @@
 /**
  * İletişim formu ucu.
  *
- * Şu an yalnızca girdiyi doğruluyor ve sunucu günlüğüne yazıyor. E-posta
- * gönderimi (Resend) ve bot koruması (Turnstile) buraya eklenecek — form
- * tarafı hazır, değişmesi gereken tek yer bu dosya.
+ * Sırayla: hız sınırı → girdi doğrulama → bot kontrolü → e-posta.
  *
- * Doğrulama sunucuda yapılıyor çünkü tarayıcıdaki `required` ve `maxLength`
- * atlatılabilir; bu uca doğrudan istek atılabiliyor.
+ * Girdi sunucuda ayrıca doğrulanıyor çünkü tarayıcıdaki `required` ve
+ * `maxLength` atlatılabilir; bu uca doğrudan istek atılabiliyor.
+ *
+ * "Gönderildi" demeden ÖNCE gerçekten gönderiyoruz. Bir süre öyle değildi:
+ * uç yalnızca günlüğe yazıyordu ve kullanıcı mesajının ulaştığını sanıyordu.
  */
 import { NextResponse } from 'next/server';
 import { clientIp, rateLimitShared, tooManyRequests } from '@/lib/rate-limit';
 import { verifyTurnstile } from '@/lib/turnstile';
+import { headerSafe, mailConfigured, sendMail } from '@/lib/mail';
+import { SITE } from '@/lib/site';
+
+// nodemailer Node API'lerine ihtiyaç duyuyor, Edge'de çalışmıyor.
+export const runtime = 'nodejs';
 
 const LIMITS = { name: 80, email: 160, message: 2000 };
 
@@ -64,8 +70,32 @@ export async function POST(request: Request) {
     );
   }
 
-  // TODO(backend): Resend ile tanertalas.dev@gmail.com adresine gönderim.
-  console.info('[contact]', { name, email, length: message.length });
+  if (!mailConfigured()) {
+    // Ayar eksikken "gönderildi" demek, mesajı sessizce çöpe atmak olurdu.
+    // Ziyaretçiye yapabileceği şeyi söylüyoruz.
+    console.error('[contact] SMTP ayarlanmamış, mesaj gönderilemedi');
+    return NextResponse.json(
+      { error: `Our form is not working right now. Please write to ${SITE.email} instead.` },
+      { status: 503 },
+    );
+  }
+
+  try {
+    await sendMail({
+      to: SITE.email,
+      subject: `Stargazers — ${headerSafe(name)}`,
+      // Ziyaretçinin adresi Reply-To'da: gelen kutusunda "yanıtla" demek
+      // doğrudan ona yazmak anlamına geliyor.
+      replyTo: email,
+      text: [`Kimden: ${name} <${email}>`, '', message].join('\n'),
+    });
+  } catch (err) {
+    console.error('[contact] gönderilemedi', err);
+    return NextResponse.json(
+      { error: `That did not go through. Please write to ${SITE.email} instead.` },
+      { status: 502 },
+    );
+  }
 
   return NextResponse.json({ ok: true });
 }
