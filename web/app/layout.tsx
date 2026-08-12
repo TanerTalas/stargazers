@@ -70,6 +70,16 @@ export const dynamic = 'force-dynamic';
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" className={`${cormorant.variable} ${workSans.variable}`}>
+      <head>
+        {/*
+          JS çalışmazsa kaydırınca beliren bölümler sonsuza kadar görünmez
+          kalırdı. İçeriği bir animasyonun arkasına saklamak, o animasyon
+          hiç çalışmayacaksa kabul edilemez.
+        */}
+        <noscript>
+          <style>{'.sg-reveal{opacity:1!important;transform:none!important}'}</style>
+        </noscript>
+      </head>
       <body>
         <SmoothScroll>{children}</SmoothScroll>
       </body>

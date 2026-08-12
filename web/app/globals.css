@@ -149,6 +149,52 @@
     min-height: calc(100dvh - var(--header-h));
   }
 
+  /*
+   * Kaydırdıkça beliren bölümler (bkz. components/Reveal.tsx).
+   *
+   * Yalnızca `opacity` ve `transform` kullanılıyor — ikisini de tarayıcı
+   * GPU'da yürütüyor, yani sahne ana iş parçacığını meşgul etse bile
+   * hareket düzgün akıyor. Yükseklik ya da kenar boşluğu animasyonu
+   * her karede yeniden yerleşim hesabı demek olurdu.
+   */
+  .sg-reveal {
+    opacity: 0;
+    transform: translateY(26px);
+    transition:
+      opacity 0.7s ease,
+      transform 0.7s cubic-bezier(0.22, 0.61, 0.36, 1);
+    /* Geçiş bitince katman bırakılsın; sayfada onlarca öğe var. */
+    will-change: opacity, transform;
+  }
+  .sg-reveal[data-from='left'] {
+    transform: translateX(-32px);
+  }
+  .sg-reveal[data-from='right'] {
+    transform: translateX(32px);
+  }
+
+  /*
+   * Dar ekranda yön değişebiliyor. Yanlardan gelen bir hareket telefonda
+   * yatay taşma hissi veriyor; form gibi geniş öğeler aşağıdan geliyor.
+   */
+  @media (width < 48rem) {
+    .sg-reveal[data-from-mobile='bottom'] {
+      transform: translateY(26px);
+    }
+    .sg-reveal[data-from-mobile='left'] {
+      transform: translateX(-32px);
+    }
+    .sg-reveal[data-from-mobile='right'] {
+      transform: translateX(32px);
+    }
+  }
+
+  .sg-reveal[data-shown='true'] {
+    opacity: 1;
+    transform: none;
+    will-change: auto;
+  }
+
   /* Hero'daki tek büyük buton. Gradyan yavaşça geziniyor; üstüne gelince
      hızlanıyor — sayfadaki tek "canlı" öğe bu, gerisi durgun kalsın. */
   .sg-cta {

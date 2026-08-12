@@ -9,6 +9,7 @@ import { PreviewButton } from '@/components/home/PreviewOverlay';
 import { ContactForm } from '@/components/home/ContactForm';
 import { CreateCta } from '@/components/home/CreateCta';
 import { GitHubIcon, LinkedInIcon, MailIcon } from '@/components/icons';
+import { Reveal } from '@/components/Reveal';
 import { SITE } from '@/lib/site';
 
 /** Adım kartlarının üstündeki küçük görseller. */
@@ -101,7 +102,7 @@ export default function HomePage() {
       <main className="relative z-1 flex-1">
         {/* ── Hero ──────────────────────────────────────────────────────── */}
         <section className="sg-hero relative flex items-center justify-center overflow-hidden px-7 py-20">
-          <div className="relative mx-auto flex max-w-[840px] flex-col items-center gap-[26px] text-center">
+          <Reveal className="relative mx-auto flex max-w-[840px] flex-col items-center gap-[26px] text-center">
             <h1
               className="m-0 font-serif font-light tracking-[.5px] text-title-hi"
               style={{ fontSize: 'clamp(42px,7vw,86px)', lineHeight: 1.08, textWrap: 'balance' }}
@@ -127,25 +128,31 @@ export default function HomePage() {
                 className="sg-btn-ghost px-9 py-[18px] text-[15px] leading-none"
               />
             </div>
-          </div>
+          </Reveal>
         </section>
 
         {/* ── Üç adım ───────────────────────────────────────────────────── */}
         <section className="border-t sg-hairline px-7 py-[100px]">
           <div className="mx-auto max-w-[1080px]">
-            <h2
-              className="m-0 mb-3.5 font-serif font-light text-title"
-              style={{ fontSize: 'clamp(28px,3.6vw,42px)', lineHeight: 1.2 }}
-            >
-              Make the animation your own
-            </h2>
-            <p className="m-0 mb-[54px] max-w-[520px] text-[15px] leading-[1.7] font-light text-muted">
-              The scene stays the same. The only thing you change is what it says.
-            </p>
+            <Reveal from="left" className="mb-[54px]">
+              <h2
+                className="m-0 mb-3.5 font-serif font-light text-title"
+                style={{ fontSize: 'clamp(28px,3.6vw,42px)', lineHeight: 1.2 }}
+              >
+                Make the animation your own
+              </h2>
+              <p className="m-0 max-w-[520px] text-[15px] leading-[1.7] font-light text-muted">
+                The scene stays the same. The only thing you change is what it says.
+              </p>
+            </Reveal>
 
             <div className="grid gap-5 [grid-template-columns:repeat(auto-fit,minmax(250px,1fr))]">
-              {STEPS.map((s) => (
-                <div key={s.label} className="sg-card flex flex-col gap-[18px] rounded-2xl p-[26px]">
+              {STEPS.map((s, i) => (
+                <Reveal
+                  key={s.label}
+                  delay={i * 0.12}
+                  className="sg-card flex flex-col gap-[18px] rounded-2xl p-[26px]"
+                >
                   {s.art}
                   <div>
                     <div className="mb-2.5 text-[11px] leading-none tracking-[2.6px] text-accent">
@@ -154,11 +161,11 @@ export default function HomePage() {
                     <h3 className="m-0 mb-2 font-serif text-xl leading-snug text-title">{s.title}</h3>
                     <p className="m-0 text-sm leading-[1.65] font-light text-muted">{s.body}</p>
                   </div>
-                </div>
+                </Reveal>
               ))}
             </div>
 
-            <div className="sg-card mt-[34px] flex flex-wrap items-center justify-between gap-[22px] rounded-2xl px-[30px] py-[34px]">
+            <Reveal className="sg-card mt-[34px] flex flex-wrap items-center justify-between gap-[22px] rounded-2xl px-[30px] py-[34px] max-md:flex-col max-md:justify-center max-md:text-center">
               <h3 className="m-0 font-serif text-[26px] leading-[1.25] font-light text-title">
                 Ready to write yours?
               </h3>
@@ -166,14 +173,14 @@ export default function HomePage() {
                 signedOutLabel="Sign up"
                 className="sg-btn px-7 py-[13px] text-[13px] leading-none"
               />
-            </div>
+            </Reveal>
           </div>
         </section>
 
         {/* ── Hakkında + iletişim ───────────────────────────────────────── */}
         <section className="border-t sg-hairline px-7 pt-[100px] pb-[110px]">
           <div className="mx-auto grid max-w-[1080px] gap-16 [grid-template-columns:repeat(auto-fit,minmax(300px,1fr))]">
-            <div>
+            <Reveal from="left">
               <h2
                 className="m-0 mb-4 font-serif font-light text-title"
                 style={{ fontSize: 'clamp(28px,3.6vw,42px)', lineHeight: 1.2 }}
@@ -210,11 +217,11 @@ export default function HomePage() {
                   </a>
                 ))}
               </div>
-            </div>
+            </Reveal>
 
-            <div className="sg-card rounded-2xl p-[30px]">
+            <Reveal from="right" fromMobile="bottom" className="sg-card rounded-2xl p-[30px]">
               <ContactForm />
-            </div>
+            </Reveal>
           </div>
         </section>
       </main>
