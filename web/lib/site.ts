@@ -1,13 +1,38 @@
 /** Sitenin her yerinde tekrar eden sabitler. */
 
+/**
+ * Sitenin mutlak adresi.
+ *
+ * Sosyal medya önizlemesi, paylaşılan linkler, robots ve sitemap buna
+ * bağlı; yanlışsa hiçbir yerde önizleme çıkmıyor ve sitemap olmayan bir
+ * adresi gösteriyor.
+ *
+ * Sırayla deneniyor:
+ *
+ *  1. `NEXT_PUBLIC_SITE_URL` — kendi alan adını aldığında tek doğru kaynak.
+ *  2. Vercel'in kendi verdiği üretim adresi. Bu sayede değişkeni elle
+ *     tanımlamayı unutsan bile canlı site doğru adresi biliyor. Eskiden
+ *     buraya uydurma bir alan adı yazılıydı ve deploy edilen adresle
+ *     tutmayınca bütün önizlemeler 404 veriyordu.
+ *  3. Yerel geliştirme.
+ *
+ * Sondaki eğik çizgi kırpılıyor: adresin sonuna yol ekleniyor, çift çizgi
+ * bozuk link üretir.
+ */
+function resolveSiteUrl(): string {
+  const explicit = process.env.NEXT_PUBLIC_SITE_URL;
+  // Vercel bunu Next projelerinde kendisi tanımlıyor (üretim alan adı,
+  // deployment'a özel olan değil).
+  const vercel = process.env.NEXT_PUBLIC_VERCEL_PROJECT_PRODUCTION_URL;
+
+  const raw = explicit || (vercel ? `https://${vercel}` : 'http://localhost:3000');
+  return raw.replace(/\/+$/, '');
+}
+
 export const SITE = {
   name: 'Stargazers',
   tagline: 'Write something, send a link. The stars come out for them.',
-  /**
-   * Mutlak adres — OG önizlemesi ve paylaşılan linkler için gerekli.
-   * Vercel'de `NEXT_PUBLIC_SITE_URL` olarak alan adını tanımla.
-   */
-  url: process.env.NEXT_PUBLIC_SITE_URL || 'https://stargazers.vercel.app',
+  url: resolveSiteUrl(),
   author: 'Taner Talas',
   email: 'tanertalas.dev@gmail.com',
   linkedin: 'https://www.linkedin.com/in/tanertalas/',
