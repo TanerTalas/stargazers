@@ -15,14 +15,17 @@ const LEGAL_LINKS = [
 export function SiteFooter({ solid = true }: { solid?: boolean }) {
   return (
     <footer
-      className={`relative z-1 border-t sg-hairline px-7 py-[18px] ${solid ? 'bg-bar' : ''}`}
+      className={`relative z-1 border-t sg-hairline px-7 py-[18px] max-md:py-7 ${solid ? 'bg-bar' : ''}`}
     >
-      <div className="mx-auto flex max-w-[1080px] flex-wrap items-center justify-between gap-x-6 gap-y-2.5">
+      {/* Geniş ekranda telif solda, linkler sağda. Dar ekranda hepsi alt
+          alta ve ortalı — sarmalanınca satırlar birbirine karışıp
+          hangisinin nereye ait olduğu okunmuyordu. */}
+      <div className="mx-auto flex max-w-[1080px] flex-wrap items-center justify-between gap-x-6 gap-y-2.5 max-md:flex-col max-md:gap-y-4 max-md:text-center">
         <span className="text-xs leading-normal font-light text-muted">
           © 2026 {SITE.author}. All rights reserved.
         </span>
 
-        <div className="flex flex-wrap items-center gap-x-[18px] gap-y-1.5">
+        <div className="flex flex-wrap items-center gap-x-[18px] gap-y-1.5 max-md:flex-col max-md:gap-y-3.5">
           {LEGAL_LINKS.map((l) => (
             <Link
               key={l.href}
@@ -33,7 +36,7 @@ export function SiteFooter({ solid = true }: { solid?: boolean }) {
             </Link>
           ))}
 
-          <div className="ml-0.5 flex gap-1">
+          <div className="ml-0.5 flex gap-1 max-md:mt-0.5 max-md:ml-0 max-md:gap-2">
             <a
               href={SITE.linkedin}
               target="_blank"
