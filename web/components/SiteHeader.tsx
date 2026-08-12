@@ -106,7 +106,7 @@ export function SiteHeader({
 
   return (
     <header
-      className={`${sticky ? 'sticky top-0' : 'relative'} z-40 flex items-center justify-between gap-5 border-b sg-hairline bg-bar px-7 py-4`}
+      className={`${sticky ? 'sticky top-0' : 'relative'} z-40 flex h-[var(--header-h)] items-center justify-between gap-5 border-b sg-hairline bg-bar px-7`}
     >
       <Logo />
 

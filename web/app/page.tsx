@@ -100,7 +100,7 @@ export default function HomePage() {
 
       <main className="relative z-1 flex-1">
         {/* ── Hero ──────────────────────────────────────────────────────── */}
-        <section className="relative overflow-hidden px-7 pt-[130px] pb-[120px]">
+        <section className="sg-hero relative flex items-center justify-center overflow-hidden px-7 py-20">
           <div className="relative mx-auto flex max-w-[840px] flex-col items-center gap-[26px] text-center">
             <h1
               className="m-0 font-serif font-light tracking-[.5px] text-title-hi"

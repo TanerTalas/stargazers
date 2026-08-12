@@ -135,6 +135,20 @@
     border-color: rgb(255 255 255 / 0.06);
   }
 
+  /*
+   * Hero: header'ın altında kalan ekranın tamamını doldurur.
+   *
+   * İki kez yazılmasının sebebi mobil: `vh` orada adres çubuğu görünürken
+   * de gizliyken de aynı değeri veriyor, yani sayfa açılışta ekrandan
+   * taşıyor ve kaydırınca boşluk kalıyor. `dvh` o an gerçekten görünen
+   * yüksekliği ölçüyor. Üstteki satır `dvh` tanımayan eski tarayıcılar
+   * için duruyor.
+   */
+  .sg-hero {
+    min-height: calc(100vh - var(--header-h));
+    min-height: calc(100dvh - var(--header-h));
+  }
+
   /* Hero'daki tek büyük buton. Gradyan yavaşça geziniyor; üstüne gelince
      hızlanıyor — sayfadaki tek "canlı" öğe bu, gerisi durgun kalsın. */
   .sg-cta {
@@ -167,6 +181,15 @@
    uygulanmıyor; seçili Legal sekmesinin yazısı zeminiyle aynı renge
    düşüp görünmez oluyordu. */
 @layer base {
+  :root {
+    /*
+     * Header yüksekliği. Hem header'ın kendisi hem de hero bölümünün
+     * "ekranı tam doldur" hesabı buradan besleniyor; ikisi ayrı ayrı
+     * yazılsa biri değişince diğeri sessizce kayardı.
+     */
+    --header-h: 67px;
+  }
+
   * {
     box-sizing: border-box;
   }
