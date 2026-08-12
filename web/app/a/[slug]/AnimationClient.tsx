@@ -7,11 +7,10 @@
  * sahne var. Intro bittikten sonra yazı sahnenin üstünde kelime kelime
  * beliriyor, ardından imza.
  *
- * Veri şu an tarayıcıda (localStorage) durduğu için mesaj yalnızca onu
- * oluşturan tarayıcıda bulunuyor. Supabase geldiğinde bu bileşenin aldığı
- * `animation` prop'u sunucudan dolacak ve bulunamama hâli sunucuda
- * `notFound()` ile karşılanacak — buradaki "link bulunamadı" ekranı o zaman
- * yalnızca gerçekten silinmiş linkler için kalır.
+ * Mesaj `animation_by_slug` ile çekiliyor: slug'ı bilinen tek satırı ve
+ * yalnızca gösterilecek alanları (`msgs`, `sig`) döndüren bir fonksiyon.
+ * Bu yüzden "link bulunamadı" ekranı gerçekten silinmiş ya da hiç var
+ * olmamış linkler için çıkıyor.
  */
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
