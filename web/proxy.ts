@@ -99,7 +99,11 @@ export const config = {
      * Statik dosyalar ve sahne hariç her şey. Sahne (`/scene`) ile
      * modeller (`/assets`) public/ altından servis ediliyor; her karede
      * oturum doğrulamanın anlamı yok.
+     *
+     * `/api/health` de dışarıda: sağlık kontrolü oturum tazelemeye bağlı
+     * olmamalı. Buradan geçse her çağrı gereksiz bir Auth turu ekler ve
+     * ölçtüğümüz süre veritabanının değil, auth'un süresi olur.
      */
-    '/((?!_next/static|_next/image|favicon.ico|scene|assets|og.png|.*\\.(?:svg|png|jpg|jpeg|gif|webp|glb)$).*)',
+    '/((?!_next/static|_next/image|favicon.ico|api/health|scene|assets|og.png|.*\\.(?:svg|png|jpg|jpeg|gif|webp|glb)$).*)',
   ],
 };
